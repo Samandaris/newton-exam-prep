@@ -1,9 +1,10 @@
 import { ArrowLeft, ArrowRight, Clock3, History } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { questionsById } from '../data/questions'
+import { getQuestionMapForSubject } from '../data/questions'
 import { gradeAttempt } from '../domain/attempts'
 import { loadState } from '../domain/storage'
 import { getDisplayTopic } from '../domain/topics'
+import type { Subject } from '../domain/types'
 
 function formatElapsed(milliseconds: number): string {
   const seconds = Math.floor(milliseconds / 1_000)
@@ -14,14 +15,18 @@ function formatDate(timestamp: number): string {
   return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(timestamp))
 }
 
-export function HistoryPage() {
-  const history = loadState(window.localStorage).history
+export function HistoryPage({ subject = 'math' }: { subject?: Subject }) {
+  const history = loadState(window.localStorage, subject).history
+  const title = subject === 'chemistry' ? 'Химия' : 'Математика'
+  const subjectCase = subject === 'chemistry' ? 'химии' : 'математике'
+  const subjectPath = subject === 'chemistry' ? '/chemistry' : '/math'
+  const questionsById = getQuestionMapForSubject(subject)
 
   return (
     <main className="page-container py-5 sm:py-8">
-      <Link to="/math" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> К математике</Link>
+      <Link to={subjectPath} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> К {subjectCase}</Link>
       <div className="mb-5 flex items-end justify-between gap-3">
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Математика</p><h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">История тестов</h1></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">{title}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">История тестов</h1></div>
         <span className="hidden size-11 place-items-center rounded-xl bg-[var(--surface)] text-blue-700 dark:text-blue-300 sm:grid"><History size={20} aria-hidden="true" /></span>
       </div>
 
@@ -30,7 +35,7 @@ export function HistoryPage() {
           <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-[var(--surface-soft)] text-blue-700 dark:text-blue-300"><History size={22} aria-hidden="true" /></div>
           <h2 className="mt-4 text-lg font-semibold">Завершённых тестов пока нет</h2>
           <p className="mt-2 text-sm text-[var(--muted)]">После первого теста здесь появятся результаты и история попыток.</p>
-          <Link className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700" to="/math">К математике <ArrowRight size={15} aria-hidden="true" /></Link>
+          <Link className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700" to={subjectPath}>К {subjectCase} <ArrowRight size={15} aria-hidden="true" /></Link>
         </section>
       ) : (
         <section className="space-y-3" aria-label="Завершённые попытки">

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTopicAttempt, setAnswer } from '../domain/attempts'
 import { completeAttempt } from '../domain/storage'
-import { questions, questionsById } from '../data/questions'
+import { chemistryQuestions, questions, questionsById } from '../data/questions'
 import { HistoryPage } from './HistoryPage'
 
 describe('test history', () => {
@@ -44,5 +44,28 @@ describe('test history', () => {
     )
     expect(screen.getByText('Завершённых тестов пока нет')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /К математике/ }).some((link) => link.getAttribute('href') === '/math')).toBe(true)
+  })
+
+  it('shows chemistry history without mixing in mathematics attempts', () => {
+    const mathAttempt = createTopicAttempt(questions, 'Интегралы', { limit: 1 })
+    const mathCompleted = { ...mathAttempt, status: 'completed' as const, finishedAt: mathAttempt.startedAt + 1_000 }
+    completeAttempt(localStorage, mathCompleted)
+
+    const chemistryQuestion = chemistryQuestions.find((question) => question.id === 'CHEM-059')!
+    const chemistryAttempt = createTopicAttempt([chemistryQuestion], chemistryQuestion.topic, { limit: 1, subject: 'chemistry' })
+    const chemistryCompleted = { ...chemistryAttempt, status: 'completed' as const, finishedAt: chemistryAttempt.startedAt + 2_000 }
+    completeAttempt(localStorage, chemistryCompleted, 'chemistry')
+
+    render(
+      <MemoryRouter initialEntries={['/chemistry/history']}>
+        <HistoryPage subject="chemistry" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Химия')).toBeInTheDocument()
+    expect(screen.getByText(`Тема: ${chemistryQuestion.topic}`)).toBeInTheDocument()
+    expect(screen.queryByText('Тема: Интегралы')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'К химии' })).toHaveAttribute('href', '/chemistry')
+    expect(screen.getByText('0 из 1 верно')).toBeInTheDocument()
   })
 })

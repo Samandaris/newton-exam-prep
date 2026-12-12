@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpenCheck, Clock3, Lightbulb, RotateCcw } from 'lucide-r
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QuestionReview, type ReviewStatus } from '../components/QuestionReview'
 import { ScoreRing } from '../components/ScoreRing'
-import { questionsById } from '../data/questions'
+import { getQuestionMapForSubject, getQuestionsForSubject } from '../data/questions'
 import { createRetryAttempt, gradeAttempt, isAttemptExpired } from '../domain/attempts'
 import { clearActiveAttempt, completeAttempt, loadState, saveActiveAttempt } from '../domain/storage'
 import type { Attempt } from '../domain/types'
@@ -18,7 +18,11 @@ const filters: { id: ResultFilter; label: string }[] = [
 
 function findAttempt(id: string | undefined): Attempt | null {
   if (!id) return null
-  return loadState(window.localStorage).history.find((attempt) => attempt.id === id) ?? null
+  for (const subject of ['math', 'chemistry'] as const) {
+    const attempt = loadState(window.localStorage, subject).history.find((item) => item.id === id)
+    if (attempt) return attempt
+  }
+  return null
 }
 
 function formatElapsed(milliseconds: number): string {
@@ -38,24 +42,25 @@ export function ResultsPage() {
     return <main className="page-container py-12"><section className="surface mx-auto max-w-lg rounded-2xl p-6 text-center"><h1 className="text-xl font-semibold">Результат не найден</h1><p className="mt-2 text-sm text-[var(--muted)]">Попытка отсутствует в истории этого браузера.</p><Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white" to="/history">Открыть историю</Link></section></main>
   }
 
-  const summary = gradeAttempt(attempt, questionsById)
+  const subjectQuestionsById = getQuestionMapForSubject(attempt.subject)
+  const summary = gradeAttempt(attempt, subjectQuestionsById)
   const results = attempt.questionIds.map((id, index) => {
-    const question = questionsById.get(id)
+    const question = subjectQuestionsById.get(id)
     const answer = attempt.answers[id]
     const status: ReviewStatus = answer == null ? 'skipped' : answer === question?.correct_index ? 'correct' : 'incorrect'
     return { id, index, question, status }
   }).filter((item) => item.question && (filter === 'all' || item.status === filter))
 
   const startRetry = (replaceAttemptId?: string) => {
-    if (replaceAttemptId) clearActiveAttempt(window.localStorage, replaceAttemptId)
-    if (loadState(window.localStorage).activeAttempt) {
+    if (replaceAttemptId) clearActiveAttempt(window.localStorage, replaceAttemptId, attempt.subject)
+    if (loadState(window.localStorage, attempt.subject).activeAttempt) {
       setStorageError('Другая попытка уже запущена в соседней вкладке. Перейдите к ней и повторите действие.')
       setPendingRetry(null)
       return
     }
-    const next = createRetryAttempt(attempt, [...questionsById.values()])
+    const next = createRetryAttempt(attempt, getQuestionsForSubject(attempt.subject))
     if (!next) return
-    if (!saveActiveAttempt(window.localStorage, next)) {
+    if (!saveActiveAttempt(window.localStorage, next, attempt.subject)) {
       setStorageError('Не удалось сохранить повтор. Проверьте доступное место в хранилище браузера.')
       setPendingRetry(null)
       return
@@ -66,9 +71,9 @@ export function ResultsPage() {
   }
 
   const retry = () => {
-    const active = loadState(window.localStorage).activeAttempt
+    const active = loadState(window.localStorage, attempt.subject).activeAttempt
     if (active && isAttemptExpired(active)) {
-      const nextState = completeAttempt(window.localStorage, { ...active, status: 'completed', finishedAt: active.endsAt ?? Date.now() })
+      const nextState = completeAttempt(window.localStorage, { ...active, status: 'completed', finishedAt: active.endsAt ?? Date.now() }, attempt.subject)
       if (!nextState.history.some((item) => item.id === active.id)) {
         setStorageError('Не удалось сохранить результат завершившегося экзамена. Освободите место и повторите действие.')
         return
@@ -85,7 +90,7 @@ export function ResultsPage() {
 
   return (
     <main className="page-container py-5 sm:py-8">
-      <Link to="/history" className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> История тестов</Link>
+      <Link to={attempt.subject === 'chemistry' ? '/chemistry/history' : '/history'} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> История тестов</Link>
 
       {storageError && <p className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100" role="alert">{storageError}</p>}
 
@@ -127,7 +132,7 @@ export function ResultsPage() {
 
       <nav className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Действия после теста">
         {summary.missedQuestionIds.length > 0 && <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 sm:col-span-1" type="button" onClick={retry}><RotateCcw size={16} aria-hidden="true" /> Повторить ошибки</button>}
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to="/math"><BookOpenCheck size={16} aria-hidden="true" /> Новый тест</Link>
+        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to={attempt.subject === 'chemistry' ? '/chemistry' : '/math'}><BookOpenCheck size={16} aria-hidden="true" /> Новый тест</Link>
         <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to="/">На главную</Link>
       </nav>
 

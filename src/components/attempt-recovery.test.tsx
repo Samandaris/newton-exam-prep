@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttemptRecovery } from './AttemptRecovery'
 import { createExamAttempt } from '../domain/attempts'
 import { loadState, saveActiveAttempt } from '../domain/storage'
-import { questions } from '../data/questions'
+import { chemistryQuestions, questions } from '../data/questions'
 
 describe('expired attempt recovery on return to the site', () => {
   beforeEach(() => localStorage.clear())
@@ -76,5 +76,28 @@ describe('expired attempt recovery on return to the site', () => {
     expect(loadState(localStorage).activeAttempt?.id).toBe(attempt.id)
     expect(loadState(localStorage).history).toHaveLength(0)
     setItem.mockRestore()
+  })
+
+  it('recovers an expired chemistry exam on its quiz route without touching math history', async () => {
+    const attempt = createExamAttempt(chemistryQuestions, {
+      now: Date.now() - 45 * 60 * 1_000,
+      subject: 'chemistry',
+    })
+    saveActiveAttempt(localStorage, attempt, 'chemistry')
+
+    render(
+      <MemoryRouter initialEntries={[`/quiz/${attempt.id}`]}>
+        <AttemptRecovery />
+        <Routes>
+          <Route path="/quiz/:attemptId" element={<div>Химический тест</div>} />
+          <Route path="/results/:attemptId" element={<div>Результаты химии</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Результаты химии')).toBeInTheDocument()
+    await waitFor(() => expect(loadState(localStorage, 'chemistry').history).toHaveLength(1))
+    expect(loadState(localStorage, 'math').history).toHaveLength(0)
+    expect(loadState(localStorage, 'math').activeAttempt).toBeNull()
   })
 })

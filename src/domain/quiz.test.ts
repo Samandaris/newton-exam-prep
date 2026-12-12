@@ -123,6 +123,22 @@ describe('family-aware question selection', () => {
 describe('local attempt persistence', () => {
   beforeEach(() => localStorage.clear())
 
+  it('keeps chemistry progress and history separate from existing mathematics data', () => {
+    const mathQuestion = question('MATH-LOCAL', 'Математический анализ')
+    const chemistryQuestion = question('CHEM-LOCAL', 'Комплексные соединения')
+    const mathAttempt = createTopicAttempt([mathQuestion], mathQuestion.topic, { now: 100, limit: 1 })
+    const chemistryAttempt = createTopicAttempt([chemistryQuestion], chemistryQuestion.topic, { now: 200, limit: 1, subject: 'chemistry' })
+
+    saveActiveAttempt(localStorage, mathAttempt, 'math')
+    saveActiveAttempt(localStorage, chemistryAttempt, 'chemistry')
+    expect(loadState(localStorage, 'math').activeAttempt?.id).toBe(mathAttempt.id)
+    expect(loadState(localStorage, 'chemistry').activeAttempt?.id).toBe(chemistryAttempt.id)
+
+    completeAttempt(localStorage, { ...chemistryAttempt, finishedAt: 300 }, 'chemistry')
+    expect(loadState(localStorage, 'chemistry').history.map((attempt) => attempt.id)).toEqual([chemistryAttempt.id])
+    expect(loadState(localStorage, 'math')).toMatchObject({ activeAttempt: { id: mathAttempt.id }, history: [] })
+  })
+
   it('restores an active attempt and finalizes a completed attempt only once', () => {
     const questions = [question('A')]
     const active = createTopicAttempt(questions, 'Математический анализ', { now: 500, random: zeroRandom, limit: 1 })
@@ -135,6 +151,21 @@ describe('local attempt persistence', () => {
 
     expect(loadState(localStorage).history).toHaveLength(1)
     expect(loadState(localStorage).activeAttempt).toBeNull()
+  })
+
+  it('preserves legacy math attempts without a subject field and keeps them out of chemistry state', () => {
+    const item = question('LEGACY-MATH')
+    const active = createTopicAttempt([item], item.topic, { now: 600, limit: 1 })
+    const { subject: _subject, ...legacyActive } = active
+    localStorage.setItem('exam-prep:state:v1', JSON.stringify({
+      version: 1,
+      theme: 'dark',
+      activeAttempt: legacyActive,
+      history: [],
+    }))
+
+    expect(loadState(localStorage)).toMatchObject({ theme: 'dark', activeAttempt: { id: active.id, subject: 'math' } })
+    expect(loadState(localStorage, 'chemistry')).toMatchObject({ theme: 'dark', activeAttempt: null, history: [] })
   })
 
   it('recovers from invalid LocalStorage JSON with a clean state', () => {

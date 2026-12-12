@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createExamAttempt, createTopicAttempt } from '../domain/attempts'
 import { loadState, saveActiveAttempt } from '../domain/storage'
-import { questions } from '../data/questions'
+import { chemistryQuestions, questions } from '../data/questions'
 import { getHintPresentation } from '../domain/hint-policy'
 import { QuizPage } from './QuizPage'
 
@@ -48,6 +48,24 @@ describe('shared quiz runner', () => {
     const saved = loadState(localStorage).activeAttempt!
     expect(saved.answers[questionId]).toBe(saved.optionOrders[questionId][1])
     expect(screen.getByRole('button', { name: /Выбрать вариант B/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('runs chemistry with its own bank, Unicode formulas, and isolated saved answers', async () => {
+    const user = userEvent.setup()
+    const chemistryQuestion = chemistryQuestions.find((question) => question.id === 'CHEM-001')!
+    const attempt = createTopicAttempt([chemistryQuestion], chemistryQuestion.topic, { limit: 1, random: () => 0, subject: 'chemistry' })
+    saveActiveAttempt(localStorage, attempt, 'chemistry')
+    renderQuiz(attempt.id)
+
+    expect(screen.getByText(chemistryQuestion.question)).toBeInTheDocument()
+    expect(screen.getByText('H₂O')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Подсказка' }))
+    expect(screen.getByText(chemistryQuestion.hint)).toBeInTheDocument()
+
+    const correctLetter = String.fromCharCode(65 + attempt.optionOrders[chemistryQuestion.id].indexOf(chemistryQuestion.correct_index))
+    await user.click(screen.getByRole('button', { name: new RegExp(`Выбрать вариант ${correctLetter}`) }))
+    expect(loadState(localStorage, 'chemistry').activeAttempt?.answers[chemistryQuestion.id]).toBe(chemistryQuestion.correct_index)
+    expect(loadState(localStorage, 'math').activeAttempt).toBeNull()
   })
 
   it('opens and hides a hint while counting that question only once', async () => {

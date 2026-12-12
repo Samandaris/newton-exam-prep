@@ -1,8 +1,12 @@
+import chemistryTopicData from '../data/chemistry-topics.json'
+import type { Subject } from './types'
+
 export interface TopicDefinition {
   id: string
   label: string
   storedTopic: string
   description: string
+  questionCount?: number
 }
 
 export const MATH_TOPICS: TopicDefinition[] = [
@@ -38,10 +42,22 @@ export const MATH_TOPICS: TopicDefinition[] = [
   },
 ]
 
-export function getStoredTopic(topic: string): string {
-  return MATH_TOPICS.find((item) => item.label === topic || item.storedTopic === topic)?.storedTopic ?? topic
+export const CHEMISTRY_TOPICS: TopicDefinition[] = chemistryTopicData.map((topic) => ({
+  id: topic.id,
+  label: topic.label,
+  storedTopic: topic.storedTopic,
+  description: topic.description,
+  questionCount: topic.questionCount,
+}))
+
+export function getTopicsForSubject(subject: Subject): TopicDefinition[] {
+  return subject === 'chemistry' ? CHEMISTRY_TOPICS : MATH_TOPICS
+}
+
+export function getStoredTopic(topic: string, subject: Subject = 'math'): string {
+  return getTopicsForSubject(subject).find((item) => item.label === topic || item.storedTopic === topic)?.storedTopic ?? topic
 }
 
 export function getDisplayTopic(topic: string): string {
-  return MATH_TOPICS.find((item) => item.storedTopic === topic)?.label ?? topic
+  return [...MATH_TOPICS, ...CHEMISTRY_TOPICS].find((item) => item.storedTopic === topic)?.label ?? topic
 }

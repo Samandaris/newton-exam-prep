@@ -5,18 +5,22 @@ import { ConfirmFinishDialog } from '../components/ConfirmFinishDialog'
 import { HintPanel } from '../components/HintPanel'
 import { MathContent } from '../components/MathContent'
 import { QuestionNavigator } from '../components/QuestionNavigator'
-import { completeAttempt, loadState, updateActiveAttempt } from '../domain/storage'
+import { completeAttempt, getStorageKeyForSubject, loadState, updateActiveAttempt } from '../domain/storage'
 import { getDisplayTopic } from '../domain/topics'
 import { isAttemptExpired, recordHintUse, setAnswer, setCurrentQuestion } from '../domain/attempts'
-import type { Attempt } from '../domain/types'
-import { questionsById } from '../data/questions'
+import type { Attempt, Subject } from '../domain/types'
+import { getQuestionMapForSubject } from '../data/questions'
 import { getHintPresentation } from '../domain/hint-policy'
 
 function findAttempt(attemptId: string | undefined): Attempt | null {
   if (!attemptId) return null
-  const state = loadState(window.localStorage)
-  if (state.activeAttempt?.id === attemptId) return state.activeAttempt
-  return state.history.find((attempt) => attempt.id === attemptId) ?? null
+  for (const subject of ['math', 'chemistry'] satisfies Subject[]) {
+    const state = loadState(window.localStorage, subject)
+    if (state.activeAttempt?.id === attemptId) return state.activeAttempt
+    const completed = state.history.find((attempt) => attempt.id === attemptId)
+    if (completed) return completed
+  }
+  return null
 }
 
 function formatClock(milliseconds: number): string {
@@ -38,7 +42,8 @@ export function QuizPage() {
 
   const finishAttempt = useCallback((source: Attempt, finishedAt = Date.now()) => {
     if (completedId.current === source.id || source.status === 'completed') return
-    const latest = loadState(window.localStorage).activeAttempt
+    const subject = source.subject
+    const latest = loadState(window.localStorage, subject).activeAttempt
     if (!latest || latest.id !== source.id) {
       const savedResult = findAttempt(source.id)
       setAttempt(savedResult)
@@ -46,7 +51,7 @@ export function QuizPage() {
     }
     const finalTime = latest.endsAt !== null && finishedAt >= latest.endsAt ? latest.endsAt : finishedAt
     const completed: Attempt = { ...latest, status: 'completed', finishedAt: finalTime }
-    const nextState = completeAttempt(window.localStorage, completed)
+    const nextState = completeAttempt(window.localStorage, completed, subject)
     const saved = nextState.history.find((item) => item.id === source.id)
     if (!saved) {
       setStorageError('Не удалось сохранить результат. Освободите место в хранилище браузера и повторите сохранение.')
@@ -81,8 +86,9 @@ export function QuizPage() {
 
   useEffect(() => {
     const syncFromAnotherTab = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== 'exam-prep:state:v1') return
-      const state = loadState(window.localStorage)
+      if (event.key !== null && event.key !== getStorageKeyForSubject(attempt?.subject ?? 'math')) return
+      const subject = attempt?.subject ?? 'math'
+      const state = loadState(window.localStorage, subject)
       const latest = state.activeAttempt?.id === attempt?.id
         ? state.activeAttempt
         : state.history.find((item) => item.id === attempt?.id) ?? null
@@ -90,20 +96,21 @@ export function QuizPage() {
     }
     window.addEventListener('storage', syncFromAnotherTab)
     return () => window.removeEventListener('storage', syncFromAnotherTab)
-  }, [attempt?.id])
+  }, [attempt?.id, attempt?.subject])
 
   const currentQuestionId = attempt?.questionIds[attempt.currentIndex]
-  const question = currentQuestionId ? questionsById.get(currentQuestionId) : undefined
+  const questionMap = getQuestionMapForSubject(attempt?.subject ?? 'math')
+  const question = currentQuestionId ? questionMap.get(currentQuestionId) : undefined
   const answeredCount = attempt?.questionIds.filter((id) => attempt.answers[id] !== null && attempt.answers[id] !== undefined).length ?? 0
   const unansweredCount = (attempt?.questionIds.length ?? 0) - answeredCount
   const optionOrder = currentQuestionId ? attempt?.optionOrders[currentQuestionId] ?? [0, 1, 2, 3] : []
-  const displayTitle = attempt?.topic ? getDisplayTopic(attempt.topic) : 'Математика'
+  const displayTitle = attempt?.topic ? getDisplayTopic(attempt.topic) : attempt?.subject === 'chemistry' ? 'Химия' : 'Математика'
   const progress = attempt ? (answeredCount / attempt.questionIds.length) * 100 : 0
   const remaining = attempt?.endsAt === null || !attempt ? null : attempt.endsAt - now
 
   const changeAttempt = (update: (current: Attempt) => Attempt) => {
     if (!attempt) return
-    const latest = loadState(window.localStorage).activeAttempt
+    const latest = loadState(window.localStorage, attempt.subject).activeAttempt
     if (!latest || latest.id !== attempt.id) {
       setAttempt(findAttempt(attempt.id))
       return
@@ -112,7 +119,7 @@ export function QuizPage() {
       finishAttempt(latest, latest.endsAt ?? Date.now())
       return
     }
-    const result = updateActiveAttempt(window.localStorage, latest.id, update)
+    const result = updateActiveAttempt(window.localStorage, latest.id, update, attempt.subject)
     if (!result) {
       setAttempt(findAttempt(attempt.id))
       return
@@ -141,7 +148,7 @@ export function QuizPage() {
 
   const requestFinish = () => {
     if (!attempt) return
-    const latest = loadState(window.localStorage).activeAttempt
+    const latest = loadState(window.localStorage, attempt.subject).activeAttempt
     if (!latest || latest.id !== attempt.id) {
       setAttempt(findAttempt(attempt.id))
       return
@@ -175,7 +182,7 @@ export function QuizPage() {
       <header className="sticky top-[68px] z-10 -mx-3 mb-4 border-y border-[var(--line)] bg-[var(--surface)]/95 px-3 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-6 sm:rounded-2xl sm:border sm:p-4">
         {storageError && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100" role="alert">
           <span>{storageError}</span>
-          {loadState(window.localStorage).activeAttempt?.id === attempt.id && <button className="min-h-11 shrink-0 rounded-lg border border-red-300 px-3 font-semibold dark:border-red-800" type="button" onClick={() => finishAttempt(loadState(window.localStorage).activeAttempt!)}>Повторить сохранение</button>}
+          {loadState(window.localStorage, attempt.subject).activeAttempt?.id === attempt.id && <button className="min-h-11 shrink-0 rounded-lg border border-red-300 px-3 font-semibold dark:border-red-800" type="button" onClick={() => finishAttempt(loadState(window.localStorage, attempt.subject).activeAttempt!)}>Повторить сохранение</button>}
         </div>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

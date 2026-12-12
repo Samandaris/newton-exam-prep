@@ -5,7 +5,7 @@ import { SubjectCard } from '../components/SubjectCard'
 const subjects = [
   { title: 'Математика', description: 'Пробный экзамен и тесты по пяти темам', href: '/math', available: true, icon: 'math' as const },
   { title: 'Английский язык', description: 'Грамматика, лексика и практика чтения', available: false, icon: 'english' as const },
-  { title: 'Химия', description: 'Теория и задачи для подготовки к экзамену', available: false, icon: 'chemistry' as const },
+  { title: 'Химия', description: '171 задание · 6 тематических категорий', href: '/chemistry', available: true, icon: 'chemistry' as const },
 ]
 
 export function HomePage() {

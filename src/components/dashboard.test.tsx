@@ -12,7 +12,7 @@ import { ThemeToggle } from './ThemeToggle'
 
 describe('home and subject navigation', () => {
   beforeEach(() => localStorage.clear())
-  it('shows Mathematics as available and English and Chemistry as upcoming', () => {
+  it('shows Mathematics and Chemistry as available while English remains upcoming', () => {
     render(<MemoryRouter><HomePage /></MemoryRouter>)
 
     expect(screen.getByRole('heading', { level: 1, name: 'NEWTON' })).toBeInTheDocument()
@@ -20,7 +20,10 @@ describe('home and subject navigation', () => {
     expect(screen.getByRole('link', { name: /математика/i })).toHaveAttribute('href', '/math')
     expect(screen.getByText('Английский язык')).toBeInTheDocument()
     expect(screen.getByText('Химия')).toBeInTheDocument()
-    expect(screen.getAllByText('Скоро')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: /химия/i })).toHaveAttribute('href', '/chemistry')
+    expect(screen.getByText(/171 задан/i)).toBeInTheDocument()
+    expect(screen.getByText(/6 тематических категори/i)).toBeInTheDocument()
+    expect(screen.getAllByText('Скоро')).toHaveLength(1)
   })
 
   it('keeps the mathematics dashboard to exam and topic tests with a compact history link', () => {

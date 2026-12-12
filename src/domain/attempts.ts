@@ -1,12 +1,13 @@
 import { getDisplayTopic, getStoredTopic } from './topics'
 import { groupQuestionsByFamily } from './questions'
-import type { Attempt, AttemptSummary, Question } from './types'
+import type { Attempt, AttemptSummary, Question, Subject } from './types'
 
 const EXAM_QUESTION_COUNT = 30
 const TOPIC_QUESTION_COUNT = 10
 const EXAM_DURATION_MS = 45 * 60 * 1_000
 
 interface AttemptOptions {
+  subject?: Subject
   now?: number
   random?: () => number
   idFactory?: () => string
@@ -51,6 +52,7 @@ function buildAttempt(
 
   return {
     id: options.idFactory?.() ?? createId(),
+    subject: options.subject ?? 'math',
     mode,
     title,
     topic,
@@ -81,7 +83,7 @@ export function createExamAttempt(questions: Question[], options: AttemptOptions
 
 export function createTopicAttempt(questions: Question[], topic: string, options: AttemptOptions = {}): Attempt {
   const count = options.limit ?? TOPIC_QUESTION_COUNT
-  const storedTopic = getStoredTopic(topic)
+  const storedTopic = getStoredTopic(topic, options.subject ?? 'math')
   const matching = questions.filter((question) => question.topic === storedTopic)
   if (matching.length < count) throw new Error(`В теме «${getDisplayTopic(storedTopic)}» меньше ${count} заданий`)
 
@@ -109,7 +111,7 @@ export function createRetryAttempt(previous: Attempt, questions: Question[], opt
 
   if (missed.length === 0) return null
   const title = previous.topic ? `Повтор ошибок · ${getDisplayTopic(previous.topic)}` : 'Повтор ошибок'
-  return buildAttempt(missed, 'retry', title, previous.topic, options)
+  return buildAttempt(missed, 'retry', title, previous.topic, { ...options, subject: previous.subject })
 }
 
 export function gradeAttempt(attempt: Attempt, questionsById: Map<string, Question>): AttemptSummary {

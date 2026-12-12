@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTopicAttempt, setAnswer } from '../domain/attempts'
 import { completeAttempt, loadState, saveActiveAttempt } from '../domain/storage'
-import { questions, questionsById } from '../data/questions'
+import { chemistryQuestions, chemistryQuestionsById, questions, questionsById } from '../data/questions'
 import { ResultsPage } from './ResultsPage'
 
 function completedAttempt(allCorrect = false) {
@@ -25,6 +25,8 @@ function renderResults(id: string) {
         <Route path="/results/:attemptId" element={<ResultsPage />} />
         <Route path="/quiz/:attemptId" element={<div>Повтор начат</div>} />
         <Route path="/math" element={<div>Новый тест</div>} />
+        <Route path="/chemistry" element={<div>Новый тест по химии</div>} />
+        <Route path="/chemistry/history" element={<div>История химии</div>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -56,6 +58,44 @@ describe('results and review', () => {
     expect(screen.getAllByRole('button', { name: /Разбор задания/ })).toHaveLength(1)
     await user.click(within(filterGroup).getByRole('button', { name: 'Все' }))
     expect(screen.getAllByRole('button', { name: /Разбор задания/ })).toHaveLength(3)
+  })
+
+  it('reviews chemistry answers with the chemistry key and opens only chemistry history', async () => {
+    const user = userEvent.setup()
+    const question = chemistryQuestionsById.get('CHEM-059')!
+    const base = createTopicAttempt([question], question.topic, { limit: 1, subject: 'chemistry' })
+    const completed = { ...setAnswer(base, question.id, question.correct_index), status: 'completed' as const, finishedAt: base.startedAt + 5_000 }
+    completeAttempt(localStorage, completed, 'chemistry')
+
+    renderResults(completed.id)
+    expect(screen.getByText('100')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Разбор задания 1/ }))
+    expect(screen.getByText('Чему равен заряд комплексного иона [Fe(CN)₆], если степень окисления Fe равна +3?')).toBeInTheDocument()
+    expect(screen.getAllByText('−3', { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.getByText(/заряд комплекса равен \+3−6=−3/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'История тестов' })).toHaveAttribute('href', '/chemistry/history')
+    expect(screen.getByRole('link', { name: /Новый тест/ })).toHaveAttribute('href', '/chemistry')
+    expect(loadState(localStorage, 'math').history).toHaveLength(0)
+  })
+
+  it('repeats chemistry mistakes in chemistry storage while leaving math history intact', async () => {
+    const user = userEvent.setup()
+    const [first, second] = chemistryQuestions.filter((question) => question.topic === chemistryQuestions[0].topic).slice(0, 2)
+    const base = createTopicAttempt([first, second], first.topic, { limit: 2, subject: 'chemistry' })
+    const completed = {
+      ...base,
+      answers: { [first.id]: (first.correct_index + 1) % 4, [second.id]: null },
+      status: 'completed' as const,
+      finishedAt: base.startedAt + 1_000,
+    }
+    completeAttempt(localStorage, completed, 'chemistry')
+
+    renderResults(completed.id)
+    await user.click(screen.getByRole('button', { name: 'Повторить ошибки' }))
+    expect(await screen.findByText('Повтор начат')).toBeInTheDocument()
+    expect(loadState(localStorage, 'chemistry').activeAttempt).toMatchObject({ subject: 'chemistry' })
+    expect(new Set(loadState(localStorage, 'chemistry').activeAttempt!.questionIds)).toEqual(new Set([first.id, second.id]))
+    expect(loadState(localStorage, 'math')).toMatchObject({ activeAttempt: null, history: [] })
   })
 
   it('opens independent review cards with the prompt, all options, answer, formula and solution', async () => {

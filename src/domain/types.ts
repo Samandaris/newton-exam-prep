@@ -1,11 +1,11 @@
 export interface Question {
   id: string
-  parent_id: string | null
+  parent_id?: string | null
   source: string
   type: string
   topic: string
   subtopic: string
-  difficulty: number | string
+  difficulty?: number | string
   question: string
   options: string[]
   correct_index: number
@@ -17,9 +17,11 @@ export interface Question {
 
 export type AttemptMode = 'exam' | 'topic' | 'retry'
 export type AttemptStatus = 'active' | 'completed'
+export type Subject = 'math' | 'chemistry'
 
 export interface Attempt {
   id: string
+  subject: Subject
   mode: AttemptMode
   title: string
   topic: string | null
