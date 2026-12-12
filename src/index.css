@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #152033;
+  background: #f5f7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  color-scheme: light;
+  --surface: #ffffff;
+  --surface-soft: #f8faff;
+  --ink: #152033;
+  --muted: #68758a;
+  --line: #e5eaf2;
+  --blue: #2864dc;
+  --blue-dark: #1e50b5;
+  --green: #16805d;
+  --red: #c7414b;
+  --shadow: 0 12px 32px rgba(25, 49, 89, 0.06);
+}
+
+:root.dark {
+  color: #e7ecf6;
+  background: #0f1724;
+  color-scheme: dark;
+  --surface: #172233;
+  --surface-soft: #1c2a3e;
+  --ink: #e7ecf6;
+  --muted: #a4b1c4;
+  --line: #2b3a50;
+  --blue: #75a2ff;
+  --blue-dark: #9bbaff;
+  --green: #5ad7a9;
+  --red: #ff9198;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { min-width: 0; min-height: 100%; margin: 0; }
+body { min-height: 100vh; background: inherit; color: var(--ink); }
+button, a { font: inherit; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #78a3ff; outline-offset: 3px; }
+
+.app-shell { min-height: 100vh; background: #f5f7fb; color: #152033; }
+.dark .app-shell { background: #0f1724; color: #e7ecf6; }
+.surface { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.soft-surface { background: var(--surface-soft); border: 1px solid var(--line); }
+.page-container { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+.safe-bottom { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.math-content { min-width: 0; overflow-wrap: anywhere; }
+.math-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+.math-inline { max-width: 100%; overflow-x: hidden; overflow-y: hidden; vertical-align: middle; }
+.math-scroll .katex-display { margin: 0.6rem 0; text-align: left; }
+.math-prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.math-error { color: var(--red); font-size: 0.9em; }
+.quiz-bottom-space { padding-bottom: 108px; }
+
+@media (max-width: 640px) {
+  .page-container { width: min(100% - 28px, 600px); }
+  .quiz-mobile-footer { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 430px) {
+  .quiz-mobile-footer button { font-size: 14px; }
+}

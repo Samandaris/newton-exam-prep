@@ -1,0 +1,40 @@
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { AppShell } from './components/AppShell'
+import { AttemptRecovery } from './components/AttemptRecovery'
+import { HomePage } from './pages/HomePage'
+import { ThemeProvider } from './state/ThemeProvider'
+
+const MathDashboardPage = lazy(() => import('./pages/MathDashboardPage').then((module) => ({ default: module.MathDashboardPage })))
+const QuizPage = lazy(() => import('./pages/QuizPage').then((module) => ({ default: module.QuizPage })))
+const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })))
+const HistoryPage = lazy(() => import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })))
+
+function KeyedQuizPage() {
+  const { attemptId } = useParams()
+  return <QuizPage key={attemptId} />
+}
+
+function PageLoading() {
+  return <main className="page-container py-12 text-center text-sm text-[var(--muted)]" aria-busy="true">Открываем раздел…</main>
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ThemeProvider>
+        <AttemptRecovery />
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/math" element={<Suspense fallback={<PageLoading />}><MathDashboardPage /></Suspense>} />
+            <Route path="/quiz/:attemptId" element={<Suspense fallback={<PageLoading />}><KeyedQuizPage /></Suspense>} />
+            <Route path="/results/:attemptId" element={<Suspense fallback={<PageLoading />}><ResultsPage /></Suspense>} />
+            <Route path="/history" element={<Suspense fallback={<PageLoading />}><HistoryPage /></Suspense>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </ThemeProvider>
+    </BrowserRouter>
+  )
+}

@@ -1,0 +1,207 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createExamAttempt, createTopicAttempt } from '../domain/attempts'
+import { loadState, saveActiveAttempt } from '../domain/storage'
+import { questions } from '../data/questions'
+import { getHintPresentation } from '../domain/hint-policy'
+import { QuizPage } from './QuizPage'
+
+function renderQuiz(attemptId: string) {
+  return render(
+    <MemoryRouter initialEntries={[`/quiz/${attemptId}`]}>
+      <Routes>
+        <Route path="/quiz/:attemptId" element={<QuizPage />} />
+        <Route path="/results/:attemptId" element={<div>Результат сохранён</div>} />
+        <Route path="*" element={<div>Страница недоступна</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function topicAttempt() {
+  const attempt = createTopicAttempt(questions, 'Математический анализ', { limit: 10 })
+  saveActiveAttempt(localStorage, attempt)
+  return attempt
+}
+
+describe('shared quiz runner', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => vi.useRealTimers())
+
+  it('navigates freely, changes answers, and saves the original answer index', async () => {
+    const user = userEvent.setup()
+    const attempt = topicAttempt()
+    renderQuiz(attempt.id)
+
+    await user.click(screen.getByRole('button', { name: 'Перейти к заданию 3' }))
+    await user.click(screen.getByRole('button', { name: /Выбрать вариант A/ }))
+    expect(screen.getByRole('button', { name: /Выбрать вариант A/ })).toHaveAccessibleName(/^Выбрать вариант A: .+/)
+    const questionId = attempt.questionIds[2]
+    await user.click(screen.getByRole('button', { name: 'Перейти к заданию 2' }))
+    expect(screen.getByRole('button', { name: 'Перейти к заданию 3' })).toHaveAttribute('data-state', 'answered')
+    expect(screen.queryByText('Правильный ответ', { exact: true })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Перейти к заданию 3' }))
+    await user.click(screen.getByRole('button', { name: /Выбрать вариант B/ }))
+    const saved = loadState(localStorage).activeAttempt!
+    expect(saved.answers[questionId]).toBe(saved.optionOrders[questionId][1])
+    expect(screen.getByRole('button', { name: /Выбрать вариант B/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('opens and hides a hint while counting that question only once', async () => {
+    const user = userEvent.setup()
+    const attempt = topicAttempt()
+    renderQuiz(attempt.id)
+
+    await user.click(screen.getByRole('button', { name: 'Подсказка' }))
+    expect(screen.getByRole('region', { name: 'Подсказка' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Подсказка', level: 3 })).toBeInTheDocument()
+    const currentQuestion = questions.find((question) => question.id === attempt.questionIds[0])!
+    if (getHintPresentation(currentQuestion).formula) {
+      expect(screen.getByRole('heading', { name: 'Формула', level: 3 })).toBeInTheDocument()
+    } else {
+      expect(screen.queryByRole('heading', { name: 'Формула', level: 3 })).not.toBeInTheDocument()
+    }
+    await user.click(screen.getByRole('button', { name: 'Скрыть подсказку' }))
+    await user.click(screen.getByRole('button', { name: 'Подсказка' }))
+
+    expect(loadState(localStorage).activeAttempt?.hintsUsed).toEqual([attempt.questionIds[0]])
+  })
+
+  it('shows the applicable formula for calculation-type questions', async () => {
+    const user = userEvent.setup()
+    const calculation = questions.find((question) => question.type === 'calculation')!
+    const attempt = createTopicAttempt([calculation], calculation.topic, { limit: 1 })
+    saveActiveAttempt(localStorage, attempt)
+    renderQuiz(attempt.id)
+
+    await user.click(screen.getByRole('button', { name: 'Подсказка' }))
+    expect(screen.getByRole('heading', { name: 'Формула', level: 3 })).toBeInTheDocument()
+  })
+
+  it('keeps mobile navigation buttons aligned, evenly sized, and grouped at the right', () => {
+    const attempt = topicAttempt()
+    const { container } = renderQuiz(attempt.id)
+    const footer = container.querySelector('.quiz-mobile-footer')!
+    const buttons = [...footer.querySelectorAll('button')]
+    const actions = footer.querySelector('.quiz-mobile-actions')!
+
+    expect(buttons.map((button) => button.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Назад', 'Завершить тест', 'Далее'])
+    expect(footer.firstElementChild).toBe(buttons[0])
+    expect([...actions.querySelectorAll('button')]).toEqual([buttons[1], buttons[2]])
+    for (const button of buttons) {
+      expect(button).toHaveClass('h-11', 'inline-flex', 'items-center', 'justify-center', 'px-1')
+    }
+    expect([...footer.querySelectorAll('svg')].map((icon) => icon.getAttribute('width'))).toEqual(['18', '18'])
+  })
+
+  it('changes the mobile primary action to «К завершению» on the last question', () => {
+    const source = questions[0]
+    const attempt = createTopicAttempt([source], source.topic, { limit: 1 })
+    saveActiveAttempt(localStorage, attempt)
+    renderQuiz(attempt.id)
+
+    expect(screen.getByRole('button', { name: 'К завершению' })).toHaveClass('h-11')
+    expect(screen.queryByRole('button', { name: 'Далее' })).not.toBeInTheDocument()
+  })
+
+  it('confirms early finish with the unanswered count and stores one result', async () => {
+    const user = userEvent.setup()
+    const attempt = topicAttempt()
+    renderQuiz(attempt.id)
+
+    await user.click(screen.getByRole('button', { name: 'Завершить тест' }))
+    expect(screen.getByText('Неотвеченных вопросов: 10')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Продолжить тест' }))
+
+    await user.click(screen.getByRole('button', { name: /Выбрать вариант A/ }))
+    await user.click(screen.getByRole('button', { name: 'Завершить тест' }))
+    expect(screen.getByText('Неотвеченных вопросов: 9')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Завершить сейчас' }))
+
+    expect(screen.getByText('Результат сохранён')).toBeInTheDocument()
+    await waitFor(() => expect(loadState(localStorage).history).toHaveLength(1))
+    expect(loadState(localStorage).activeAttempt).toBeNull()
+  })
+
+  it('restores the selected answer and current question after remount', async () => {
+    const user = userEvent.setup()
+    const attempt = topicAttempt()
+    const first = renderQuiz(attempt.id)
+    await user.click(screen.getByRole('button', { name: /Выбрать вариант A/ }))
+    await user.click(screen.getByRole('button', { name: 'Перейти к заданию 2' }))
+    first.unmount()
+
+    renderQuiz(attempt.id)
+    expect(screen.getByRole('heading', { name: 'Задание 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Перейти к заданию 1' }))
+    expect(screen.getByRole('button', { name: /Выбрать вариант A/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('automatically completes an exam that expired while the page was closed', async () => {
+    const attempt = createExamAttempt(questions, { now: Date.now() - 45 * 60 * 1_000 })
+    saveActiveAttempt(localStorage, attempt)
+    renderQuiz(attempt.id)
+
+    expect(await screen.findByText('Результат сохранён')).toBeInTheDocument()
+    await waitFor(() => expect(loadState(localStorage).history).toHaveLength(1))
+    expect(loadState(localStorage).history[0].finishedAt).toBeGreaterThanOrEqual(attempt.endsAt!)
+  })
+
+  it('blocks an answer click after the exam deadline even before the next clock tick', async () => {
+    vi.useFakeTimers()
+    const attempt = createExamAttempt(questions, { now: Date.now() })
+    saveActiveAttempt(localStorage, attempt)
+    renderQuiz(attempt.id)
+
+    vi.setSystemTime(attempt.endsAt! + 1)
+    fireEvent.click(screen.getByRole('button', { name: /Выбрать вариант A/ }))
+
+    expect(screen.getByText('Результат сохранён')).toBeInTheDocument()
+    const completed = loadState(localStorage).history[0]
+    expect(completed.finishedAt).toBe(attempt.endsAt)
+    expect(completed.answers).toEqual(attempt.answers)
+  })
+
+  it('keeps the timed attempt open when saving completion fails and allows retry', async () => {
+    const user = userEvent.setup()
+    const attempt = topicAttempt()
+    renderQuiz(attempt.id)
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('quota', 'QuotaExceededError') })
+
+    await user.click(screen.getByRole('button', { name: 'Завершить тест' }))
+    await user.click(screen.getByRole('button', { name: 'Завершить сейчас' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Не удалось сохранить результат')
+    expect(loadState(localStorage).activeAttempt?.id).toBe(attempt.id)
+    expect(loadState(localStorage).history).toHaveLength(0)
+
+    setItem.mockRestore()
+    await user.click(screen.getByRole('button', { name: 'Повторить сохранение' }))
+    expect(screen.getByText('Результат сохранён')).toBeInTheDocument()
+    expect(loadState(localStorage).history).toHaveLength(1)
+  })
+
+  it('applies changes from two open tabs to the latest saved attempt and ignores a stale tab after completion', async () => {
+    const user = userEvent.setup()
+    const attempt = createTopicAttempt(questions, 'Математический анализ', { limit: 10 })
+    saveActiveAttempt(localStorage, attempt)
+    const firstTab = renderQuiz(attempt.id)
+    const secondTab = renderQuiz(attempt.id)
+
+    await user.click(within(firstTab.container).getByRole('button', { name: /Выбрать вариант A/ }))
+    await user.click(within(secondTab.container).getByRole('button', { name: 'Перейти к заданию 2' }))
+    expect(loadState(localStorage).activeAttempt).toMatchObject({ currentIndex: 1, answers: { [attempt.questionIds[0]]: expect.any(Number) } })
+
+    await user.click(within(firstTab.container).getByRole('button', { name: 'Завершить тест' }))
+    await user.click(within(firstTab.container).getByRole('button', { name: 'Завершить сейчас' }))
+    expect(screen.getByText('Результат сохранён')).toBeInTheDocument()
+
+    const afterFinish = loadState(localStorage)
+    await user.click(within(secondTab.container).getByRole('button', { name: /Выбрать вариант A/ }))
+    expect(loadState(localStorage)).toEqual(afterFinish)
+    expect(loadState(localStorage).activeAttempt).toBeNull()
+    expect(loadState(localStorage).history).toHaveLength(1)
+  })
+})
