@@ -36,7 +36,7 @@ export function QuestionReview({ attempt, question, number }: { attempt: Attempt
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">Задание {number}</span>
-          <span className="block truncate text-xs text-[var(--muted)]">{getDisplayTopic(question.topic)} · {question.subtopic}</span>
+          <span className="block truncate text-xs text-[var(--muted)]">{getDisplayTopic(question.topic)}{question.subtopic ? ` · ${question.subtopic}` : ''}</span>
         </span>
         <span className={`hidden shrink-0 text-xs font-semibold sm:block ${status === 'correct' ? 'text-emerald-700 dark:text-emerald-300' : status === 'incorrect' ? 'text-red-700 dark:text-red-300' : 'text-[var(--muted)]'}`}>{statusCopy[status]}</span>
         <ChevronDown className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} size={18} aria-hidden="true" />

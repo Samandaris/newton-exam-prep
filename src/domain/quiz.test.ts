@@ -7,6 +7,8 @@ import {
   isAttemptExpired,
 } from './attempts'
 import { getFamilyId } from './questions'
+import { geodesyQuestions } from '../data/questions'
+import { GEODESY_TOPICS } from './topics'
 import {
   updateActiveAttempt,
   completeAttempt,
@@ -62,6 +64,31 @@ describe('family-aware question selection', () => {
     expect(new Set(attempt.questionIds).size).toBe(30)
     expect(new Set(selectedFamilies).size).toBe(30)
     expect(attempt.endsAt).toBe(1_000 + 45 * 60 * 1_000)
+  })
+
+  it('uses geodesy duplicate groups to prevent semantic repeats in the exam', () => {
+    const byId = new Map(geodesyQuestions.map((item) => [item.id, item]))
+    for (let sample = 0; sample < 100; sample += 1) {
+      const attempt = createExamAttempt(geodesyQuestions, { subject: 'geodesy', idFactory: () => `geo-exam-${sample}` })
+      const families = attempt.questionIds.map((id) => getFamilyId(byId.get(id)!))
+      expect(attempt.questionIds, `sample ${sample}`).toHaveLength(30)
+      expect(new Set(families).size, `sample ${sample}`).toBe(30)
+      expect(attempt.questionIds.every((id) => id.startsWith('GEO-')), `sample ${sample}`).toBe(true)
+      expect(attempt.endsAt! - attempt.startedAt, `sample ${sample}`).toBe(45 * 60 * 1_000)
+    }
+  })
+
+  it('uses up to ten distinct source questions in geodesy topic tests and preserves three options on GEO-120', () => {
+    const topic = GEODESY_TOPICS.find((item) => item.label === 'Теодолитная съёмка')!
+    const attempt = createTopicAttempt(geodesyQuestions, topic.label, { subject: 'geodesy', random: zeroRandom })
+    const byId = new Map(geodesyQuestions.map((item) => [item.id, item]))
+    expect(attempt.questionIds).toHaveLength(Math.min(10, topic.questionCount ?? 0))
+    expect(new Set(attempt.questionIds).size).toBe(Math.min(10, topic.questionCount ?? 0))
+    expect(new Set(attempt.questionIds.map((id) => getFamilyId(byId.get(id)!))).size).toBeLessThan(attempt.questionIds.length)
+    const geo120 = geodesyQuestions.find((item) => item.id === 'GEO-120')!
+    const geo120Attempt = createTopicAttempt([geo120], geo120.topic, { subject: 'geodesy', random: zeroRandom })
+    expect(geo120Attempt.questionIds).toContain('GEO-120')
+    expect(geo120Attempt.optionOrders['GEO-120']).toHaveLength(3)
   })
 
   it('fills a 10-question topic test from eight families without repeating a question', () => {
@@ -137,6 +164,16 @@ describe('local attempt persistence', () => {
     completeAttempt(localStorage, { ...chemistryAttempt, finishedAt: 300 }, 'chemistry')
     expect(loadState(localStorage, 'chemistry').history.map((attempt) => attempt.id)).toEqual([chemistryAttempt.id])
     expect(loadState(localStorage, 'math')).toMatchObject({ activeAttempt: { id: mathAttempt.id }, history: [] })
+  })
+
+  it('keeps geodesy progress separate from mathematics and chemistry', () => {
+    const geodesyQuestion = geodesyQuestions.find((item) => item.id === 'GEO-120')!
+    const geodesyAttempt = createTopicAttempt([geodesyQuestion], geodesyQuestion.topic, { now: 250, subject: 'geodesy', limit: 1 })
+    saveActiveAttempt(localStorage, geodesyAttempt, 'geodesy')
+    expect(loadState(localStorage, 'geodesy').activeAttempt?.subject).toBe('geodesy')
+    expect(loadState(localStorage, 'math').activeAttempt).toBeNull()
+    expect(loadState(localStorage, 'chemistry').activeAttempt).toBeNull()
+    expect(localStorage.getItem('exam-prep:geodesy:state:v1')).not.toBeNull()
   })
 
   it('restores an active attempt and finalizes a completed attempt only once', () => {

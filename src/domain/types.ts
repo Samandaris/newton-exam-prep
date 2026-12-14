@@ -5,6 +5,7 @@ export interface Question {
   type: string
   topic: string
   subtopic: string
+  duplicate_group_id?: string | null
   difficulty?: number | string
   question: string
   options: string[]
@@ -17,7 +18,7 @@ export interface Question {
 
 export type AttemptMode = 'exam' | 'topic' | 'retry'
 export type AttemptStatus = 'active' | 'completed'
-export type Subject = 'math' | 'chemistry'
+export type Subject = 'math' | 'chemistry' | 'geodesy'
 
 export interface Attempt {
   id: string

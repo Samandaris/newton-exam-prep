@@ -82,13 +82,17 @@ export function createExamAttempt(questions: Question[], options: AttemptOptions
 }
 
 export function createTopicAttempt(questions: Question[], topic: string, options: AttemptOptions = {}): Attempt {
-  const count = options.limit ?? TOPIC_QUESTION_COUNT
+  const requestedCount = options.limit ?? TOPIC_QUESTION_COUNT
   const storedTopic = getStoredTopic(topic, options.subject ?? 'math')
   const matching = questions.filter((question) => question.topic === storedTopic)
-  if (matching.length < count) throw new Error(`В теме «${getDisplayTopic(storedTopic)}» меньше ${count} заданий`)
+  const families = groupQuestionsByFamily(matching)
+  // Topic quizzes use up to ten distinct source questions. Duplicate families
+  // are filtered for exams, where the user asked not to see semantic repeats.
+  // A small topic may therefore repeat a family, but never a question ID.
+  const count = options.subject === 'geodesy' ? Math.min(requestedCount, matching.length) : requestedCount
+  if (count < 1 || matching.length < count) throw new Error(`В теме «${getDisplayTopic(storedTopic)}» меньше ${count} заданий`)
 
   const random = options.random ?? Math.random
-  const families = groupQuestionsByFamily(matching)
   const selected = shuffle([...families.values()], random)
     .slice(0, count)
     .map((family) => randomItem(family, random))
@@ -155,8 +159,9 @@ export function isAttemptExpired(attempt: Attempt, now = Date.now()): boolean {
 
 export function setAnswer(attempt: Attempt, questionId: string, originalOptionIndex: number): Attempt {
   if (!attempt.questionIds.includes(questionId)) throw new Error('Задание не входит в эту попытку')
-  if (!Number.isInteger(originalOptionIndex) || originalOptionIndex < 0 || originalOptionIndex > 3) {
-    throw new RangeError('Индекс ответа должен быть от 0 до 3')
+  const optionCount = attempt.optionOrders[questionId]?.length ?? 0
+  if (!Number.isInteger(originalOptionIndex) || originalOptionIndex < 0 || originalOptionIndex >= optionCount) {
+    throw new RangeError(`Индекс ответа должен быть от 0 до ${optionCount - 1}`)
   }
   return { ...attempt, answers: { ...attempt.answers, [questionId]: originalOptionIndex } }
 }

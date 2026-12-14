@@ -14,7 +14,7 @@ import { getHintPresentation } from '../domain/hint-policy'
 
 function findAttempt(attemptId: string | undefined): Attempt | null {
   if (!attemptId) return null
-  for (const subject of ['math', 'chemistry'] satisfies Subject[]) {
+  for (const subject of ['math', 'chemistry', 'geodesy'] satisfies Subject[]) {
     const state = loadState(window.localStorage, subject)
     if (state.activeAttempt?.id === attemptId) return state.activeAttempt
     const completed = state.history.find((attempt) => attempt.id === attemptId)
@@ -103,8 +103,8 @@ export function QuizPage() {
   const question = currentQuestionId ? questionMap.get(currentQuestionId) : undefined
   const answeredCount = attempt?.questionIds.filter((id) => attempt.answers[id] !== null && attempt.answers[id] !== undefined).length ?? 0
   const unansweredCount = (attempt?.questionIds.length ?? 0) - answeredCount
-  const optionOrder = currentQuestionId ? attempt?.optionOrders[currentQuestionId] ?? [0, 1, 2, 3] : []
-  const displayTitle = attempt?.topic ? getDisplayTopic(attempt.topic) : attempt?.subject === 'chemistry' ? 'Химия' : 'Математика'
+  const optionOrder = currentQuestionId ? attempt?.optionOrders[currentQuestionId] ?? question?.options.map((_, index) => index) ?? [] : []
+  const displayTitle = attempt?.topic ? getDisplayTopic(attempt.topic) : attempt?.subject === 'chemistry' ? 'Химия' : attempt?.subject === 'geodesy' ? 'Геодезия' : 'Математика'
   const progress = attempt ? (answeredCount / attempt.questionIds.length) * 100 : 0
   const remaining = attempt?.endsAt === null || !attempt ? null : attempt.endsAt - now
 
@@ -168,7 +168,7 @@ export function QuizPage() {
         <section className="surface mx-auto max-w-lg rounded-2xl p-6 text-center">
           <h1 className="text-xl font-semibold">Попытка не найдена</h1>
           <p className="mt-2 text-sm text-[var(--muted)]">Возможно, она была очищена в настройках браузера.</p>
-          <Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white" to="/math">На страницу математики</Link>
+          <Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white" to="/">На главную</Link>
         </section>
       </main>
     )
@@ -214,7 +214,7 @@ export function QuizPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
         <section className="surface min-w-0 rounded-2xl p-4 sm:p-6" aria-labelledby="question-heading">
           <div className="mb-4 flex items-center justify-between gap-3 text-xs font-medium text-[var(--muted)]">
-            <span>{question.subtopic}</span>
+            <span>{question.subtopic || getDisplayTopic(question.topic)}</span>
             {attempt.mode === 'exam' && <span className="inline-flex items-center gap-1"><Flag size={13} aria-hidden="true" /> Пробный экзамен</span>}
           </div>
           <h2 id="question-heading" className="mb-4 text-lg font-semibold leading-7 sm:text-xl">Задание {attempt.currentIndex + 1}</h2>

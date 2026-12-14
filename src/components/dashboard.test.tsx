@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -12,17 +12,20 @@ import { ThemeToggle } from './ThemeToggle'
 
 describe('home and subject navigation', () => {
   beforeEach(() => localStorage.clear())
-  it('shows Mathematics and Chemistry as available while English remains upcoming', () => {
+  it('shows Mathematics, Chemistry, and Geodesy as available while English remains upcoming', () => {
     render(<MemoryRouter><HomePage /></MemoryRouter>)
 
     expect(screen.getByRole('heading', { level: 1, name: 'NEWTON' })).toBeInTheDocument()
     expect(screen.getByText('Подготовка к экзаменам')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /математика/i })).toHaveAttribute('href', '/math')
     expect(screen.getByText('Английский язык')).toBeInTheDocument()
+    expect(screen.getByText('Геодезия')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /геодезия/i })).toHaveAttribute('href', '/geodesy')
     expect(screen.getByText('Химия')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /химия/i })).toHaveAttribute('href', '/chemistry')
-    expect(screen.getByText(/171 задан/i)).toBeInTheDocument()
-    expect(screen.getByText(/6 тематических категори/i)).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /химия/i })).getByText(/171 задан/i)).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /химия/i })).getByText(/6 тематических категори/i)).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /геодезия/i })).getByText(/180 задан/i)).toBeInTheDocument()
     expect(screen.getAllByText('Скоро')).toHaveLength(1)
   })
 

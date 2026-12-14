@@ -1,10 +1,25 @@
 import { ChevronRight } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { loadState } from '../domain/storage'
+import type { Subject } from '../domain/types'
 import { ThemeToggle } from './ThemeToggle'
 
 export function AppShell() {
   const location = useLocation()
-  const isMath = location.pathname.startsWith('/math') || location.pathname.startsWith('/quiz') || location.pathname.startsWith('/results') || location.pathname.startsWith('/history')
+  const attemptId = location.pathname.match(/^\/(?:quiz|results)\/([^/]+)/)?.[1]
+  const attemptSubject = attemptId
+    ? (['math', 'chemistry', 'geodesy'] as Subject[]).find((subject) => {
+      const state = loadState(window.localStorage, subject)
+      return state.activeAttempt?.id === attemptId || state.history.some((attempt) => attempt.id === attemptId)
+    })
+    : undefined
+  const sectionSubject = location.pathname.startsWith('/chemistry')
+    ? 'Химия'
+    : location.pathname.startsWith('/geodesy')
+      ? 'Геодезия'
+      : location.pathname.startsWith('/math') || location.pathname.startsWith('/history') || attemptSubject === 'math'
+        ? 'Математика'
+        : attemptSubject === 'chemistry' ? 'Химия' : attemptSubject === 'geodesy' ? 'Геодезия' : null
 
   return (
     <div className="app-shell flex min-h-screen flex-col">
@@ -15,9 +30,9 @@ export function AppShell() {
               <img className="size-9 shrink-0 rounded-xl object-contain" src="/newton-512.png" alt="" aria-hidden="true" />
               <span className="text-base font-semibold tracking-tight">NEWTON</span>
             </Link>
-            {isMath && (
-              <span className="hidden items-center gap-1 text-sm text-[var(--muted)] sm:flex" aria-label="Раздел Математика">
-                <ChevronRight size={15} aria-hidden="true" /> Математика
+            {sectionSubject && (
+              <span className="hidden items-center gap-1 text-sm text-[var(--muted)] sm:flex" aria-label={`Раздел ${sectionSubject}`}>
+                <ChevronRight size={15} aria-hidden="true" /> {sectionSubject}
               </span>
             )}
           </div>

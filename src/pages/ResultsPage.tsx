@@ -18,7 +18,7 @@ const filters: { id: ResultFilter; label: string }[] = [
 
 function findAttempt(id: string | undefined): Attempt | null {
   if (!id) return null
-  for (const subject of ['math', 'chemistry'] as const) {
+  for (const subject of ['math', 'chemistry', 'geodesy'] as const) {
     const attempt = loadState(window.localStorage, subject).history.find((item) => item.id === id)
     if (attempt) return attempt
   }
@@ -90,7 +90,7 @@ export function ResultsPage() {
 
   return (
     <main className="page-container py-5 sm:py-8">
-      <Link to={attempt.subject === 'chemistry' ? '/chemistry/history' : '/history'} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> История тестов</Link>
+      <Link to={attempt.subject === 'chemistry' ? '/chemistry/history' : attempt.subject === 'geodesy' ? '/geodesy/history' : '/history'} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> История тестов</Link>
 
       {storageError && <p className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100" role="alert">{storageError}</p>}
 
@@ -132,7 +132,7 @@ export function ResultsPage() {
 
       <nav className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Действия после теста">
         {summary.missedQuestionIds.length > 0 && <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 sm:col-span-1" type="button" onClick={retry}><RotateCcw size={16} aria-hidden="true" /> Повторить ошибки</button>}
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to={attempt.subject === 'chemistry' ? '/chemistry' : '/math'}><BookOpenCheck size={16} aria-hidden="true" /> Новый тест</Link>
+        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to={attempt.subject === 'chemistry' ? '/chemistry' : attempt.subject === 'geodesy' ? '/geodesy' : '/math'}><BookOpenCheck size={16} aria-hidden="true" /> Новый тест</Link>
         <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to="/">На главную</Link>
       </nav>
 

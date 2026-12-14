@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTopicAttempt, setAnswer } from '../domain/attempts'
 import { completeAttempt, loadState, saveActiveAttempt } from '../domain/storage'
-import { chemistryQuestions, chemistryQuestionsById, questions, questionsById } from '../data/questions'
+import { chemistryQuestions, chemistryQuestionsById, geodesyQuestionsById, questions, questionsById } from '../data/questions'
 import { ResultsPage } from './ResultsPage'
 
 function completedAttempt(allCorrect = false) {
@@ -27,6 +27,8 @@ function renderResults(id: string) {
         <Route path="/math" element={<div>Новый тест</div>} />
         <Route path="/chemistry" element={<div>Новый тест по химии</div>} />
         <Route path="/chemistry/history" element={<div>История химии</div>} />
+        <Route path="/geodesy" element={<div>Новый тест по геодезии</div>} />
+        <Route path="/geodesy/history" element={<div>История геодезии</div>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -76,6 +78,31 @@ describe('results and review', () => {
     expect(screen.getByRole('link', { name: 'История тестов' })).toHaveAttribute('href', '/chemistry/history')
     expect(screen.getByRole('link', { name: /Новый тест/ })).toHaveAttribute('href', '/chemistry')
     expect(loadState(localStorage, 'math').history).toHaveLength(0)
+  })
+
+  it('scores and retries geodesy errors using the three-option question key and its own history', async () => {
+    const user = userEvent.setup()
+    const question = geodesyQuestionsById.get('GEO-120')!
+    const base = createTopicAttempt([question], question.topic, { limit: 1, subject: 'geodesy' })
+    const wrongIndex = (question.correct_index + 1) % question.options.length
+    const completed = { ...setAnswer(base, question.id, wrongIndex), status: 'completed' as const, finishedAt: base.startedAt + 5_000 }
+    completeAttempt(localStorage, completed, 'geodesy')
+
+    renderResults(completed.id)
+    expect(screen.getByRole('img', { name: 'Итоговый балл 0 из 100' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Разбор задания 1/ }))
+    expect(screen.getByText(question.question)).toBeInTheDocument()
+    expect(screen.getAllByText(question.options[question.correct_index]).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'История тестов' })).toHaveAttribute('href', '/geodesy/history')
+    expect(screen.getByRole('link', { name: /Новый тест/ })).toHaveAttribute('href', '/geodesy')
+
+    await user.click(screen.getByRole('button', { name: 'Повторить ошибки' }))
+    expect(await screen.findByText('Повтор начат')).toBeInTheDocument()
+    const retry = loadState(localStorage, 'geodesy').activeAttempt!
+    expect(retry.questionIds).toEqual([question.id])
+    expect(retry.optionOrders[question.id]).toHaveLength(3)
+    expect(loadState(localStorage, 'math').history).toHaveLength(0)
+    expect(loadState(localStorage, 'chemistry').history).toHaveLength(0)
   })
 
   it('repeats chemistry mistakes in chemistry storage while leaving math history intact', async () => {

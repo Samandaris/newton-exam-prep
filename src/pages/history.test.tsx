@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTopicAttempt, setAnswer } from '../domain/attempts'
 import { completeAttempt } from '../domain/storage'
-import { chemistryQuestions, questions, questionsById } from '../data/questions'
+import { chemistryQuestions, geodesyQuestions, questions, questionsById } from '../data/questions'
 import { HistoryPage } from './HistoryPage'
 
 describe('test history', () => {
@@ -66,6 +66,26 @@ describe('test history', () => {
     expect(screen.getByText(`Тема: ${chemistryQuestion.topic}`)).toBeInTheDocument()
     expect(screen.queryByText('Тема: Интегралы')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'К химии' })).toHaveAttribute('href', '/chemistry')
+    expect(screen.getByText('0 из 1 верно')).toBeInTheDocument()
+  })
+
+  it('shows geodesy attempts and uses geodesy-only history and navigation', () => {
+    const question = geodesyQuestions.find((item) => item.id === 'GEO-120')!
+    const attempt = createTopicAttempt([question], question.topic, { limit: 1, subject: 'geodesy' })
+    completeAttempt(localStorage, { ...attempt, status: 'completed', finishedAt: attempt.startedAt + 2_000 }, 'geodesy')
+    const mathAttempt = createTopicAttempt(questions, 'Интегралы', { limit: 1 })
+    completeAttempt(localStorage, { ...mathAttempt, status: 'completed', finishedAt: mathAttempt.startedAt + 1_000 })
+
+    render(
+      <MemoryRouter initialEntries={['/geodesy/history']}>
+        <HistoryPage subject="geodesy" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Геодезия')).toBeInTheDocument()
+    expect(screen.getByText(`Тема: ${question.topic}`)).toBeInTheDocument()
+    expect(screen.queryByText('Тема: Интегралы')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'К геодезии' })).toHaveAttribute('href', '/geodesy')
     expect(screen.getByText('0 из 1 верно')).toBeInTheDocument()
   })
 })

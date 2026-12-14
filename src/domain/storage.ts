@@ -2,9 +2,12 @@ import type { Attempt, PersistedState, Subject, Theme } from './types'
 
 export const STORAGE_KEY = 'exam-prep:state:v1'
 export const CHEMISTRY_STORAGE_KEY = 'exam-prep:chemistry:state:v1'
+export const GEODESY_STORAGE_KEY = 'exam-prep:geodesy:state:v1'
 
 export function getStorageKeyForSubject(subject: Subject = 'math'): string {
-  return subject === 'chemistry' ? CHEMISTRY_STORAGE_KEY : STORAGE_KEY
+  if (subject === 'chemistry') return CHEMISTRY_STORAGE_KEY
+  if (subject === 'geodesy') return GEODESY_STORAGE_KEY
+  return STORAGE_KEY
 }
 
 export function createEmptyState(): PersistedState {
@@ -39,16 +42,16 @@ function isAttempt(value: unknown, subject: Subject = 'math'): value is Attempt 
     const order = attempt.optionOrders![id]
     const answer = attempt.answers![id]
     return Array.isArray(order)
-      && order.length === 4
-      && order.every((index) => Number.isInteger(index) && index >= 0 && index <= 3)
-      && new Set(order).size === 4
-      && (answer === null || (Number.isInteger(answer) && answer! >= 0 && answer! <= 3))
+      && (order.length === 3 || order.length === 4)
+      && order.every((index) => Number.isInteger(index) && index >= 0 && index < order.length)
+      && new Set(order).size === order.length
+      && (answer === null || (Number.isInteger(answer) && answer! >= 0 && answer! < order.length))
   })
 }
 
 function stateForSubject(storage: Storage, subject: Subject): PersistedState {
   const state = createEmptyState()
-  return subject === 'chemistry' ? { ...state, theme: loadState(storage, 'math').theme } : state
+  return subject === 'math' ? state : { ...state, theme: loadState(storage, 'math').theme }
 }
 
 function withSubject(attempt: Attempt, subject: Subject): Attempt {
@@ -66,7 +69,7 @@ export function loadState(storage: Storage, subject: Subject = 'math'): Persiste
 
     return {
       version: 1,
-      theme: subject === 'chemistry' ? loadState(storage, 'math').theme : value.theme === 'dark' ? 'dark' : 'light',
+      theme: subject === 'math' ? value.theme === 'dark' ? 'dark' : 'light' : loadState(storage, 'math').theme,
       activeAttempt: isAttempt(value.activeAttempt, subject) && value.activeAttempt.status === 'active'
         ? withSubject(value.activeAttempt, subject)
         : null,
@@ -81,7 +84,7 @@ export function loadState(storage: Storage, subject: Subject = 'math'): Persiste
 
 export function saveState(storage: Storage, state: PersistedState, subject: Subject = 'math'): boolean {
   try {
-    const theme = subject === 'chemistry' ? loadState(storage, 'math').theme : state.theme
+    const theme = subject === 'math' ? state.theme : loadState(storage, 'math').theme
     const value = {
       ...state,
       theme,

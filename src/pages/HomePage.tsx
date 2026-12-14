@@ -6,6 +6,7 @@ const subjects = [
   { title: 'Математика', description: 'Пробный экзамен и тесты по пяти темам', href: '/math', available: true, icon: 'math' as const },
   { title: 'Английский язык', description: 'Грамматика, лексика и практика чтения', available: false, icon: 'english' as const },
   { title: 'Химия', description: '171 задание · 6 тематических категорий', href: '/chemistry', available: true, icon: 'chemistry' as const },
+  { title: 'Геодезия', description: '180 заданий · 6 тематических категорий', href: '/geodesy', available: true, icon: 'geodesy' as const },
 ]
 
 export function HomePage() {
@@ -17,7 +18,7 @@ export function HomePage() {
         <h2 className="mt-5 max-w-3xl text-2xl font-semibold tracking-tight sm:text-3xl">Готовься к экзаменам в своём темпе</h2>
         <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--muted)]">Выбери предмет и начни с практики. Прогресс и результаты сохраняются на этом устройстве.</p>
       </section>
-      <section aria-label="Предметы" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label="Предметы" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {subjects.map((subject) => <SubjectCard key={subject.title} {...subject} />)}
       </section>
       <div className="mt-7 flex flex-wrap items-center gap-3">

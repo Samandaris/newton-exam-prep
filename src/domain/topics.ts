@@ -1,4 +1,5 @@
 import chemistryTopicData from '../data/chemistry-topics.json'
+import geodesyTopicData from '../data/geodesy-topics.json'
 import type { Subject } from './types'
 
 export interface TopicDefinition {
@@ -7,6 +8,7 @@ export interface TopicDefinition {
   storedTopic: string
   description: string
   questionCount?: number
+  uniqueFamilyCount?: number
 }
 
 export const MATH_TOPICS: TopicDefinition[] = [
@@ -50,8 +52,19 @@ export const CHEMISTRY_TOPICS: TopicDefinition[] = chemistryTopicData.map((topic
   questionCount: topic.questionCount,
 }))
 
+export const GEODESY_TOPICS: TopicDefinition[] = geodesyTopicData.map((topic) => ({
+  id: topic.id,
+  label: topic.label,
+  storedTopic: topic.storedTopic,
+  description: topic.description,
+  questionCount: topic.questionCount,
+  uniqueFamilyCount: topic.uniqueFamilyCount,
+}))
+
 export function getTopicsForSubject(subject: Subject): TopicDefinition[] {
-  return subject === 'chemistry' ? CHEMISTRY_TOPICS : MATH_TOPICS
+  if (subject === 'chemistry') return CHEMISTRY_TOPICS
+  if (subject === 'geodesy') return GEODESY_TOPICS
+  return MATH_TOPICS
 }
 
 export function getStoredTopic(topic: string, subject: Subject = 'math'): string {
@@ -59,5 +72,5 @@ export function getStoredTopic(topic: string, subject: Subject = 'math'): string
 }
 
 export function getDisplayTopic(topic: string): string {
-  return [...MATH_TOPICS, ...CHEMISTRY_TOPICS].find((item) => item.storedTopic === topic)?.label ?? topic
+  return [...MATH_TOPICS, ...CHEMISTRY_TOPICS, ...GEODESY_TOPICS].find((item) => item.storedTopic === topic)?.label ?? topic
 }

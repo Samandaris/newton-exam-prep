@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createExamAttempt, createTopicAttempt } from '../domain/attempts'
 import { loadState, saveActiveAttempt } from '../domain/storage'
-import { chemistryQuestions, questions } from '../data/questions'
+import { chemistryQuestions, geodesyQuestions, questions } from '../data/questions'
 import { getHintPresentation } from '../domain/hint-policy'
 import { QuizPage } from './QuizPage'
 
@@ -66,6 +66,28 @@ describe('shared quiz runner', () => {
     await user.click(screen.getByRole('button', { name: new RegExp(`Выбрать вариант ${correctLetter}`) }))
     expect(loadState(localStorage, 'chemistry').activeAttempt?.answers[chemistryQuestion.id]).toBe(chemistryQuestion.correct_index)
     expect(loadState(localStorage, 'math').activeAttempt).toBeNull()
+  })
+
+  it('runs GEO-120 with exactly three choices and persists changed answers in geodesy progress', async () => {
+    const user = userEvent.setup()
+    const geodesyQuestion = geodesyQuestions.find((question) => question.id === 'GEO-120')!
+    const attempt = createTopicAttempt([geodesyQuestion], geodesyQuestion.topic, { limit: 1, random: () => 0, subject: 'geodesy' })
+    saveActiveAttempt(localStorage, attempt, 'geodesy')
+    renderQuiz(attempt.id)
+
+    expect(screen.getByText(geodesyQuestion.question)).toBeInTheDocument()
+    const answerButtons = screen.getAllByRole('button', { name: /Выбрать вариант/ })
+    expect(answerButtons).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: /Выбрать вариант A/ }))
+    expect(loadState(localStorage, 'geodesy').activeAttempt?.answers[geodesyQuestion.id]).toBe(attempt.optionOrders[geodesyQuestion.id][0])
+    await user.click(screen.getByRole('button', { name: /Выбрать вариант B/ }))
+    expect(loadState(localStorage, 'geodesy').activeAttempt?.answers[geodesyQuestion.id]).toBe(attempt.optionOrders[geodesyQuestion.id][1])
+
+    await user.click(screen.getByRole('button', { name: 'Подсказка' }))
+    expect(screen.getByText(geodesyQuestion.hint)).toBeInTheDocument()
+    expect(loadState(localStorage, 'geodesy').activeAttempt?.hintsUsed).toEqual([geodesyQuestion.id])
+    expect(loadState(localStorage, 'math').activeAttempt).toBeNull()
+    expect(loadState(localStorage, 'chemistry').activeAttempt).toBeNull()
   })
 
   it('opens and hides a hint while counting that question only once', async () => {

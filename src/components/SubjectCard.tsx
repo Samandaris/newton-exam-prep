@@ -1,4 +1,4 @@
-import { ArrowUpRight, Calculator, FlaskConical, Languages, LockKeyhole } from 'lucide-react'
+import { ArrowUpRight, Calculator, FlaskConical, Languages, LockKeyhole, MapPinned } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 export interface SubjectCardProps {
@@ -6,10 +6,10 @@ export interface SubjectCardProps {
   description: string
   href?: string
   available: boolean
-  icon: 'math' | 'english' | 'chemistry'
+  icon: 'math' | 'english' | 'chemistry' | 'geodesy'
 }
 
-const iconFor = { math: Calculator, english: Languages, chemistry: FlaskConical }
+const iconFor = { math: Calculator, english: Languages, chemistry: FlaskConical, geodesy: MapPinned }
 
 export function SubjectCard({ title, description, href, available, icon }: SubjectCardProps) {
   const Icon = iconFor[icon]

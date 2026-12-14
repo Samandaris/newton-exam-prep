@@ -111,7 +111,7 @@ export function SubjectDashboardPage({
               <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[var(--muted)]">
                 <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">30 заданий</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-soft)] px-3 py-1.5"><Clock3 size={13} /> 45 минут</span>
-                <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">4 варианта ответа</span>
+                <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">{subject === 'geodesy' ? '3–4 варианта ответа' : '4 варианта ответа'}</span>
               </div>
             </div>
           </div>
@@ -124,7 +124,7 @@ export function SubjectDashboardPage({
       <section className="surface rounded-2xl p-5 sm:p-6" aria-labelledby="topics-heading">
         <div className="mb-4">
           <h2 id="topics-heading" className="text-xl font-semibold">Тесты по темам</h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">10 заданий без таймера</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">{subject === 'geodesy' ? 'До 10 заданий без таймера' : '10 заданий без таймера'}</p>
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {topics.map((topic) => (
@@ -133,6 +133,7 @@ export function SubjectDashboardPage({
                 <span className="block text-sm font-semibold">{topic.label}</span>
                 <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{topic.description}</span>
                 {subject === 'chemistry' && <span className="mt-2 block text-xs font-medium text-blue-700 dark:text-blue-300">{topic.questionCount} заданий доступно</span>}
+                {subject === 'geodesy' && <span className="mt-2 block text-xs font-medium text-blue-700 dark:text-blue-300">{topic.questionCount} в базе · до {Math.min(10, topic.questionCount ?? 10)} в тесте</span>}
               </span>
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--surface)] text-blue-700 dark:text-blue-300">
                 <ArrowRight size={16} aria-hidden="true" />

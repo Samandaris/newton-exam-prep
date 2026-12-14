@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttemptRecovery } from './AttemptRecovery'
 import { createExamAttempt } from '../domain/attempts'
 import { loadState, saveActiveAttempt } from '../domain/storage'
-import { chemistryQuestions, questions } from '../data/questions'
+import { chemistryQuestions, geodesyQuestions, questions } from '../data/questions'
 
 describe('expired attempt recovery on return to the site', () => {
   beforeEach(() => localStorage.clear())
@@ -99,5 +99,28 @@ describe('expired attempt recovery on return to the site', () => {
     await waitFor(() => expect(loadState(localStorage, 'chemistry').history).toHaveLength(1))
     expect(loadState(localStorage, 'math').history).toHaveLength(0)
     expect(loadState(localStorage, 'math').activeAttempt).toBeNull()
+  })
+
+  it('recovers an expired geodesy exam in geodesy storage only', async () => {
+    const attempt = createExamAttempt(geodesyQuestions, {
+      now: Date.now() - 45 * 60 * 1_000,
+      subject: 'geodesy',
+    })
+    saveActiveAttempt(localStorage, attempt, 'geodesy')
+
+    render(
+      <MemoryRouter initialEntries={[`/quiz/${attempt.id}`]}>
+        <AttemptRecovery />
+        <Routes>
+          <Route path="/quiz/:attemptId" element={<div>Геодезический тест</div>} />
+          <Route path="/results/:attemptId" element={<div>Результаты геодезии</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Результаты геодезии')).toBeInTheDocument()
+    await waitFor(() => expect(loadState(localStorage, 'geodesy').history).toHaveLength(1))
+    expect(loadState(localStorage, 'math').history).toHaveLength(0)
+    expect(loadState(localStorage, 'chemistry').history).toHaveLength(0)
   })
 })

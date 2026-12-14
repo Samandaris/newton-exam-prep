@@ -14,8 +14,13 @@ export function AttemptRecovery() {
       const chemistryRouteAttempt = routeAttemptId
         ? loadActiveAttempt(window.localStorage, 'chemistry')?.id === routeAttemptId
         : false
-      const currentSubject: Subject = location.pathname.startsWith('/chemistry') || chemistryRouteAttempt ? 'chemistry' : 'math'
-      for (const subject of ['math', 'chemistry'] satisfies Subject[]) {
+      const geodesyRouteAttempt = routeAttemptId
+        ? loadActiveAttempt(window.localStorage, 'geodesy')?.id === routeAttemptId
+        : false
+      const currentSubject: Subject = location.pathname.startsWith('/chemistry') || chemistryRouteAttempt
+        ? 'chemistry'
+        : location.pathname.startsWith('/geodesy') || geodesyRouteAttempt ? 'geodesy' : 'math'
+      for (const subject of ['math', 'chemistry', 'geodesy'] satisfies Subject[]) {
         const attempt = loadActiveAttempt(window.localStorage, subject)
         if (!attempt || !isAttemptExpired(attempt)) continue
         const next = completeAttempt(window.localStorage, {

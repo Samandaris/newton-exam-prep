@@ -17,9 +17,9 @@ function formatDate(timestamp: number): string {
 
 export function HistoryPage({ subject = 'math' }: { subject?: Subject }) {
   const history = loadState(window.localStorage, subject).history
-  const title = subject === 'chemistry' ? 'Химия' : 'Математика'
-  const subjectCase = subject === 'chemistry' ? 'химии' : 'математике'
-  const subjectPath = subject === 'chemistry' ? '/chemistry' : '/math'
+  const title = subject === 'chemistry' ? 'Химия' : subject === 'geodesy' ? 'Геодезия' : 'Математика'
+  const subjectCase = subject === 'chemistry' ? 'химии' : subject === 'geodesy' ? 'геодезии' : 'математике'
+  const subjectPath = subject === 'chemistry' ? '/chemistry' : subject === 'geodesy' ? '/geodesy' : '/math'
   const questionsById = getQuestionMapForSubject(subject)
 
   return (
