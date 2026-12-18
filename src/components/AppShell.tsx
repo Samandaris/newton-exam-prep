@@ -48,7 +48,7 @@ export function AppShell() {
         </div>
       </header>
       <Outlet />
-      <footer className="page-container mt-auto border-t border-[var(--line)] py-6 text-center text-xs text-[var(--muted)]">
+      <footer className="page-container relative z-[1] mt-auto border-t border-[var(--line)] py-6 text-center text-xs text-[var(--muted)]">
         {t.shell.footer}
       </footer>
     </div>

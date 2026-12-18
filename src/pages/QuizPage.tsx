@@ -5,6 +5,7 @@ import { ConfirmFinishDialog } from '../components/ConfirmFinishDialog'
 import { HintPanel } from '../components/HintPanel'
 import { MathContent } from '../components/MathContent'
 import { QuestionNavigator } from '../components/QuestionNavigator'
+import { QuizSubjectBackdrop } from '../components/QuizSubjectBackdrop'
 import { completeAttempt, getStorageKeyForSubject, loadState, updateActiveAttempt } from '../domain/storage'
 import { getDisplayTopic } from '../domain/topics'
 import { isAttemptExpired, recordHintUse, setAnswer, setCurrentQuestion } from '../domain/attempts'
@@ -216,7 +217,9 @@ export function QuizPage() {
   if (!question || !currentQuestionId) return <main className="page-container py-12">{t.quiz.loadQuestionError}</main>
 
   return (
-    <main className="quiz-bottom-space page-container py-4 sm:py-6">
+    <div className="relative isolate flex-1 overflow-x-clip">
+      <QuizSubjectBackdrop subject={attempt.subject} />
+      <main className="quiz-bottom-space page-container relative z-[1] py-4 sm:py-6">
       <header className="sticky top-[68px] z-10 -mx-3 mb-4 border-y border-[var(--line)] bg-[var(--surface)]/95 px-3 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-6 sm:rounded-2xl sm:border sm:p-4">
         {storageError && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100" role="alert">
           <span>{t.quiz.storageErrors[storageError]}</span>
@@ -308,6 +311,7 @@ export function QuizPage() {
       </div>
 
       {finishOpen && <ConfirmFinishDialog unanswered={unansweredCount} onCancel={() => setFinishOpen(false)} onConfirm={() => finishAttempt(attempt)} />}
-    </main>
+      </main>
+    </div>
   )
 }

@@ -160,6 +160,166 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   .hero-backdrop-svg { opacity: calc(var(--hero-svg-opacity) * 0.65); }
 }
 
+/* Subject-specific quiz side backdrops */
+.quiz-backdrop {
+  position: fixed;
+  top: 68px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  --quiz-side-opacity: 0.42;
+}
+
+:root.dark .quiz-backdrop {
+  --quiz-side-opacity: 0.88;
+}
+
+.quiz-backdrop[data-quiz-subject="math"] {
+  --quiz-stroke: rgba(37, 99, 235, 0.34);
+  --quiz-stroke-soft: rgba(59, 130, 246, 0.18);
+  --quiz-accent: #2563eb;
+  --quiz-text: rgba(30, 64, 175, 0.42);
+  --quiz-glow-a: rgba(59, 130, 246, 0.08);
+  --quiz-glow-b: rgba(14, 165, 233, 0.06);
+}
+
+:root.dark .quiz-backdrop[data-quiz-subject="math"] {
+  --quiz-stroke: rgba(125, 211, 252, 0.42);
+  --quiz-stroke-soft: rgba(96, 165, 250, 0.22);
+  --quiz-accent: #38bdf8;
+  --quiz-text: rgba(147, 197, 253, 0.50);
+  --quiz-glow-a: rgba(56, 189, 248, 0.16);
+  --quiz-glow-b: rgba(59, 130, 246, 0.14);
+}
+
+.quiz-backdrop[data-quiz-subject="english"] {
+  --quiz-stroke: rgba(180, 115, 24, 0.36);
+  --quiz-stroke-soft: rgba(217, 119, 6, 0.18);
+  --quiz-accent: #d97706;
+  --quiz-text: rgba(146, 64, 14, 0.44);
+  --quiz-glow-a: rgba(245, 158, 11, 0.08);
+  --quiz-glow-b: rgba(217, 119, 6, 0.05);
+}
+
+:root.dark .quiz-backdrop[data-quiz-subject="english"] {
+  --quiz-stroke: rgba(252, 211, 77, 0.40);
+  --quiz-stroke-soft: rgba(245, 158, 11, 0.20);
+  --quiz-accent: #fbbf24;
+  --quiz-text: rgba(253, 230, 138, 0.48);
+  --quiz-glow-a: rgba(245, 158, 11, 0.14);
+  --quiz-glow-b: rgba(217, 119, 6, 0.12);
+}
+
+.quiz-backdrop[data-quiz-subject="chemistry"] {
+  --quiz-stroke: rgba(13, 148, 136, 0.36);
+  --quiz-stroke-soft: rgba(16, 185, 129, 0.18);
+  --quiz-accent: #0d9488;
+  --quiz-text: rgba(15, 118, 110, 0.44);
+  --quiz-glow-a: rgba(16, 185, 129, 0.08);
+  --quiz-glow-b: rgba(20, 184, 166, 0.06);
+}
+
+:root.dark .quiz-backdrop[data-quiz-subject="chemistry"] {
+  --quiz-stroke: rgba(94, 234, 212, 0.42);
+  --quiz-stroke-soft: rgba(52, 211, 153, 0.22);
+  --quiz-accent: #34d399;
+  --quiz-text: rgba(110, 231, 183, 0.50);
+  --quiz-glow-a: rgba(16, 185, 129, 0.18);
+  --quiz-glow-b: rgba(20, 184, 166, 0.14);
+}
+
+.quiz-backdrop[data-quiz-subject="geodesy"] {
+  --quiz-stroke: rgba(8, 145, 178, 0.36);
+  --quiz-stroke-soft: rgba(16, 185, 129, 0.18);
+  --quiz-accent: #0891b2;
+  --quiz-text: rgba(14, 116, 144, 0.44);
+  --quiz-glow-a: rgba(6, 182, 212, 0.08);
+  --quiz-glow-b: rgba(16, 185, 129, 0.06);
+}
+
+:root.dark .quiz-backdrop[data-quiz-subject="geodesy"] {
+  --quiz-stroke: rgba(103, 232, 249, 0.42);
+  --quiz-stroke-soft: rgba(52, 211, 153, 0.22);
+  --quiz-accent: #22d3ee;
+  --quiz-text: rgba(103, 232, 249, 0.50);
+  --quiz-glow-a: rgba(16, 185, 129, 0.16);
+  --quiz-glow-b: rgba(6, 182, 212, 0.16);
+}
+
+.quiz-backdrop-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: quizBackdropFadeIn 420ms ease-out both;
+}
+
+.quiz-backdrop-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(360px 440px at 0% 32%, var(--quiz-glow-a), transparent 72%),
+    radial-gradient(320px 380px at 0% 82%, var(--quiz-glow-b), transparent 72%),
+    radial-gradient(360px 440px at 100% 28%, var(--quiz-glow-a), transparent 72%),
+    radial-gradient(320px 380px at 100% 80%, var(--quiz-glow-b), transparent 72%);
+  transition: opacity 350ms ease;
+}
+
+.quiz-backdrop-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: clamp(148px, calc((100vw - 1100px) / 2 + 34px), 285px);
+  opacity: var(--quiz-side-opacity);
+  transition: opacity 350ms ease;
+}
+
+.quiz-backdrop-panel--left {
+  left: 0;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 72%, transparent 100%);
+}
+
+.quiz-backdrop-panel--right {
+  right: 0;
+  -webkit-mask-image: linear-gradient(to left, #000 0%, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 0%, #000 72%, transparent 100%);
+}
+
+@keyframes quizBackdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 1279px) {
+  .quiz-backdrop-panel {
+    width: 112px;
+    opacity: calc(var(--quiz-side-opacity) * 0.45);
+  }
+}
+
+@media (max-width: 1023px) {
+  .quiz-backdrop-panel {
+    display: none;
+  }
+  .quiz-backdrop-glow {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-backdrop-stage {
+    animation: none !important;
+  }
+  .quiz-backdrop-panel,
+  .quiz-backdrop-glow {
+    transition: none !important;
+  }
+}
+
 @media (max-width: 430px) {
   .quiz-mobile-footer button { font-size: 14px; }
 }
