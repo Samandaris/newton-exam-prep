@@ -22,6 +22,13 @@
   --green: #16805d;
   --red: #c7414b;
   --shadow: 0 12px 32px rgba(25, 49, 89, 0.06);
+  --hero-svg-opacity: 0.42;
+  --hero-stroke: rgba(37, 99, 235, 0.24);
+  --hero-stroke-soft: rgba(59, 130, 246, 0.14);
+  --hero-text: rgba(30, 64, 175, 0.28);
+  --hero-node: rgba(37, 99, 235, 0.35);
+  --hero-prism-opacity: 0.42;
+  --hero-rainbow-opacity: 0.32;
 }
 
 :root.dark {
@@ -38,6 +45,13 @@
   --green: #5ad7a9;
   --red: #ff9198;
   --shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  --hero-svg-opacity: 1;
+  --hero-stroke: rgba(148, 197, 255, 0.34);
+  --hero-stroke-soft: rgba(125, 168, 255, 0.18);
+  --hero-text: rgba(186, 214, 255, 0.44);
+  --hero-node: rgba(125, 211, 252, 0.65);
+  --hero-prism-opacity: 0.96;
+  --hero-rainbow-opacity: 0.88;
 }
 
 * { box-sizing: border-box; }
@@ -62,9 +76,88 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .math-error { color: var(--red); font-size: 0.9em; }
 .quiz-bottom-space { padding-bottom: 108px; }
 
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-backdrop-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(640px 440px at 82% 18%, rgba(59, 130, 246, 0.08), transparent 72%),
+    radial-gradient(460px 320px at 92% 14%, rgba(139, 92, 246, 0.05), transparent 70%),
+    radial-gradient(560px 380px at 14% 84%, rgba(37, 99, 235, 0.05), transparent 72%),
+    linear-gradient(180deg, transparent 74%, #f5f7fb 100%);
+}
+
+:root.dark .hero-backdrop-glow {
+  background:
+    radial-gradient(680px 460px at 82% 20%, rgba(72, 112, 255, 0.22), transparent 70%),
+    radial-gradient(500px 340px at 92% 14%, rgba(139, 92, 246, 0.14), transparent 68%),
+    radial-gradient(440px 320px at 66% 36%, rgba(56, 189, 248, 0.10), transparent 70%),
+    radial-gradient(600px 420px at 14% 82%, rgba(37, 99, 235, 0.16), transparent 72%),
+    radial-gradient(520px 360px at 86% 78%, rgba(79, 70, 229, 0.12), transparent 72%),
+    linear-gradient(180deg, rgba(15, 23, 36, 0.08) 0%, transparent 25%, transparent 78%, #0f1724 100%);
+}
+
+.hero-backdrop-svg {
+  opacity: var(--hero-svg-opacity);
+}
+
+.hero-prism-group {
+  animation: heroPrismGlow 9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hero-float-slow {
+  animation: heroFloatSlow 12s ease-in-out infinite;
+}
+
+.hero-float-delay {
+  animation-delay: -5s;
+}
+
+.hero-twinkle {
+  animation: heroTwinkle 7s ease-in-out infinite;
+}
+
+.hero-twinkle-delay {
+  animation-delay: -3.2s;
+}
+
+@keyframes heroPrismGlow {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 1; }
+}
+
+@keyframes heroFloatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes heroTwinkle {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-prism-group,
+  .hero-float-slow,
+  .hero-twinkle {
+    animation: none !important;
+  }
+}
+
 @media (max-width: 640px) {
   .page-container { width: min(100% - 28px, 600px); }
   .quiz-mobile-footer { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .hero-backdrop-svg { opacity: calc(var(--hero-svg-opacity) * 0.65); }
 }
 
 @media (max-width: 430px) {
