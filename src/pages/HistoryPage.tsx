@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Clock3, History } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock3, GraduationCap, History } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getQuestionMapForSubject } from '../data/questions'
 import { gradeAttempt } from '../domain/attempts'
@@ -62,7 +62,21 @@ export function HistoryPage({ subject = 'math' }: { subject?: Subject }) {
               <article className="surface flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" key={attempt.id}>
                 <div className="min-w-0">
                   <p className="text-xs text-[var(--muted)]">{formatDate(attempt.finishedAt ?? attempt.startedAt, language)}</p>
-                  <h2 className="mt-1 truncate text-base font-semibold">{attempt.mode === 'exam' ? t.history.modes.exam : attempt.mode === 'retry' ? t.history.modes.retry : t.history.modes.topic}</h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <h2 className="truncate text-base font-semibold">
+                      {attempt.mode === 'exam' || attempt.mode === 'trainer'
+                        ? t.history.modes.exam
+                        : attempt.mode === 'retry'
+                          ? t.history.modes.retry
+                          : t.history.modes.topic}
+                    </h2>
+                    {attempt.mode === 'trainer' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+                        <GraduationCap size={12} aria-hidden="true" />
+                        {t.history.modes.trainer}
+                      </span>
+                    )}
+                  </div>
                   {attempt.topic && <p className="mt-1 text-xs text-[var(--muted)]">{t.history.topicPrefix} {getDisplayTopic(attempt.topic, language)}</p>}
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
                     <span>{summary.score.toLocaleString(getLocale(language))} {t.history.pointsSuffix}</span>

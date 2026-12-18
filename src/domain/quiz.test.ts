@@ -3,6 +3,7 @@ import {
   createExamAttempt,
   createRetryAttempt,
   createTopicAttempt,
+  createTrainerAttempt,
   gradeAttempt,
   isAttemptExpired,
 } from './attempts'
@@ -145,6 +146,20 @@ describe('family-aware question selection', () => {
     expect(isAttemptExpired(attempt, 45 * 60 * 1_000 - 1)).toBe(false)
     expect(isAttemptExpired(attempt, 45 * 60 * 1_000)).toBe(true)
   })
+
+  it('creates an untimed 30-question trainer attempt across 30 unique families', () => {
+    const source = questionsInFamilies(60)
+    const attempt = createTrainerAttempt(source, { now: 1_000, random: zeroRandom })
+    const byId = new Map(source.map((item) => [item.id, item]))
+    const selectedFamilies = attempt.questionIds.map((id) => getFamilyId(byId.get(id)!))
+
+    expect(attempt.mode).toBe('trainer')
+    expect(attempt.questionIds).toHaveLength(30)
+    expect(new Set(attempt.questionIds).size).toBe(30)
+    expect(new Set(selectedFamilies).size).toBe(30)
+    expect(attempt.endsAt).toBeNull()
+    expect(isAttemptExpired(attempt, 1_000 + 999_999)).toBe(false)
+  })
 })
 
 describe('local attempt persistence', () => {
@@ -225,6 +240,16 @@ describe('local attempt persistence', () => {
     expect(updateActiveAttempt(localStorage, active.id, (latest) => ({ ...latest, currentIndex: 0 }))).toBeNull()
     expect(loadState(localStorage)).toEqual(afterFinish)
     expect(loadState(localStorage).history[0]).toMatchObject({ currentIndex: 1, answers: { A: 2 } })
+  })
+
+  it('persists and archives trainer attempts in localStorage', () => {
+    const attempt = createTrainerAttempt(questionsInFamilies(30), { now: 1_000, random: zeroRandom })
+    expect(saveActiveAttempt(localStorage, attempt)).toBe(true)
+    expect(loadState(localStorage).activeAttempt).toMatchObject({ id: attempt.id, mode: 'trainer', endsAt: null })
+
+    completeAttempt(localStorage, { ...attempt, status: 'completed', finishedAt: 5_000 })
+    expect(loadState(localStorage).activeAttempt).toBeNull()
+    expect(loadState(localStorage).history[0]).toMatchObject({ id: attempt.id, mode: 'trainer', status: 'completed' })
   })
 
   it('rejects parseable but structurally incomplete attempts from storage', () => {

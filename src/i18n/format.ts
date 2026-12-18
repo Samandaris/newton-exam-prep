@@ -17,6 +17,7 @@ export function getSubjectBackLabel(subject: Subject, language: Language): strin
 export function getAttemptTitle(attempt: Pick<Attempt, 'mode' | 'topic'>, language: Language): string {
   const t = getTranslations(language)
   if (attempt.mode === 'exam') return t.history.modes.exam
+  if (attempt.mode === 'trainer') return t.history.modes.trainer
   if (attempt.mode === 'retry') {
     return attempt.topic
       ? `${t.history.modes.retry} · ${getDisplayTopic(attempt.topic, language)}`

@@ -29,13 +29,28 @@ describe('home and subject navigation', () => {
     expect(screen.getAllByText('Скоро')).toHaveLength(1)
   })
 
-  it('keeps the mathematics dashboard to exam and topic tests with a compact history link', () => {
-    render(<MemoryRouter><MathDashboardPage /></MemoryRouter>)
+  it('keeps the mathematics dashboard to exam and topic tests with trainer selected by default and side backdrops', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter><MathDashboardPage /></MemoryRouter>)
 
+    expect(container.querySelector('.quiz-backdrop[data-quiz-subject="math"]')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Пробный экзамен' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Тесты по темам' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /история тестов/i })).toHaveAttribute('href', '/history')
+    expect(screen.getByText('Режим прохождения:')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Тренажёр/i })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: /Тест \(Экзамен\)/i })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByText('Новое')).toBeInTheDocument()
+    expect(screen.getByText('Без таймера')).toBeInTheDocument()
+    expect(screen.getByText('Ответы и объяснения')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /запустить тренажёр/i })).toHaveLength(1)
+
+    await user.click(screen.getByRole('radio', { name: /Тест \(Экзамен\)/i }))
+    expect(screen.getByRole('radio', { name: /Тест \(Экзамен\)/i })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('45 минут')).toBeInTheDocument()
+    expect(screen.getByText('4 варианта ответа')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /начать тест/i })).toHaveLength(1)
+
     for (const topic of ['Математический анализ', 'Интегралы', 'Аналитическая геометрия', 'Линейная алгебра', 'Комплексные числа']) {
       expect(screen.getByRole('button', { name: new RegExp(topic) })).toBeInTheDocument()
     }
@@ -56,7 +71,8 @@ describe('home and subject navigation', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Начать тест' }))
+    await user.click(screen.getByRole('radio', { name: /Тест \(Экзамен\)/i }))
+    await user.click(screen.getByRole('button', { name: /Начать тест/ }))
     expect(await screen.findByText('Результат экзамена')).toBeInTheDocument()
     expect(loadState(localStorage).history[0]).toMatchObject({ id: attempt.id, status: 'completed', finishedAt: attempt.endsAt })
     expect(loadState(localStorage).activeAttempt).toBeNull()

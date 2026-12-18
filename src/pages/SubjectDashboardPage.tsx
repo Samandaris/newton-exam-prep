@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Clock3, History, RotateCcw, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Clock3, GraduationCap, History, RotateCcw, ShieldCheck, Timer } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { QuizSubjectBackdrop } from '../components/QuizSubjectBackdrop'
 import { loadQuestionsForSubject } from '../data/questions'
-import { createExamAttempt, createTopicAttempt, isAttemptExpired } from '../domain/attempts'
+import { createExamAttempt, createTopicAttempt, createTrainerAttempt, isAttemptExpired } from '../domain/attempts'
 import { clearActiveAttempt, completeAttempt, loadActiveAttempt, saveActiveAttempt } from '../domain/storage'
 import type { Attempt, Question, Subject } from '../domain/types'
 import type { TopicDefinition } from '../domain/topics'
@@ -19,6 +20,7 @@ interface SubjectDashboardPageProps {
 }
 
 type DashboardStorageError = 'saveNew' | 'saveExpired' | null
+type PendingLaunch = { kind: 'exam' } | { kind: 'trainer' } | { kind: 'topic'; topic: string }
 
 export function SubjectDashboardPage({
   subject,
@@ -31,7 +33,8 @@ export function SubjectDashboardPage({
   const navigate = useNavigate()
   const { language, t } = useLanguage()
   const [activeAttempt, setActiveAttempt] = useState<Attempt | null>(() => loadActiveAttempt(window.localStorage, subject))
-  const [pendingTopic, setPendingTopic] = useState<string | null | undefined>(undefined)
+  const [examMode, setExamMode] = useState<'exam' | 'trainer'>('trainer')
+  const [pendingLaunch, setPendingLaunch] = useState<PendingLaunch | null>(null)
   const [storageError, setStorageError] = useState<DashboardStorageError>(null)
 
   useEffect(() => {
@@ -40,11 +43,13 @@ export function SubjectDashboardPage({
     }
   }, [language, subject])
 
-  const launch = (topic: string | null) => {
+  const launch = (target: PendingLaunch) => {
     const options = { subject }
-    const attempt = topic === null
+    const attempt = target.kind === 'exam'
       ? createExamAttempt(questions, options)
-      : createTopicAttempt(questions, topic, options)
+      : target.kind === 'trainer'
+        ? createTrainerAttempt(questions, options)
+        : createTopicAttempt(questions, target.topic, options)
     if (!saveActiveAttempt(window.localStorage, attempt, subject)) {
       setStorageError('saveNew')
       setActiveAttempt(loadActiveAttempt(window.localStorage, subject))
@@ -52,11 +57,11 @@ export function SubjectDashboardPage({
     }
     setStorageError(null)
     setActiveAttempt(attempt)
-    setPendingTopic(undefined)
+    setPendingLaunch(null)
     navigate(`/quiz/${attempt.id}`)
   }
 
-  const requestStart = (topic: string | null) => {
+  const requestStart = (target: PendingLaunch) => {
     const active = loadActiveAttempt(window.localStorage, subject)
     if (active && isAttemptExpired(active)) {
       const result = completeAttempt(window.localStorage, {
@@ -74,14 +79,16 @@ export function SubjectDashboardPage({
     }
     if (active) {
       setActiveAttempt(active)
-      setPendingTopic(topic)
+      setPendingLaunch(target)
       return
     }
-    launch(topic)
+    launch(target)
   }
 
   return (
-    <main className="page-container py-6 sm:py-9">
+    <div className="relative isolate flex-1 overflow-x-clip">
+      <QuizSubjectBackdrop subject={subject} />
+      <main className="page-container relative z-[1] py-6 sm:py-9">
       <div className="mb-5 flex items-center gap-2 text-sm text-[var(--muted)]">
         <Link className="inline-flex min-h-11 items-center hover:text-blue-700 dark:hover:text-blue-300" to="/">{t.dashboards.homeCrumb}</Link>
         <span aria-hidden="true">/</span><span className="font-medium text-[var(--ink)]">{title}</span>
@@ -120,16 +127,95 @@ export function SubjectDashboardPage({
             <div>
               <h2 id="exam-heading" className="text-xl font-semibold">{t.dashboards.examHeading}</h2>
               <p className="mt-1 max-w-xl text-sm leading-6 text-[var(--muted)]">{t.dashboards.examDescription}</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[var(--muted)]">
-                <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">{t.dashboards.examCount}</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-soft)] px-3 py-1.5"><Clock3 size={13} /> {t.dashboards.examDuration}</span>
-                <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">{subject === 'geodesy' ? t.dashboards.optionsRangeGeodesy : t.dashboards.optionsFixed4}</span>
-              </div>
             </div>
           </div>
-          <button className="min-h-11 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400" type="button" onClick={() => requestStart(null)}>
-            {t.dashboards.startTest}
+          <button
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
+            type="button"
+            onClick={() => requestStart({ kind: examMode })}
+          >
+            {examMode === 'trainer' ? t.dashboards.startTrainer : t.dashboards.startTest}
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
+        </div>
+
+        <div className="mt-5 sm:pl-16">
+          <p id="exam-mode-label" className="mb-2.5 text-sm font-semibold text-[var(--ink)]">
+            {t.dashboards.modeLabel}
+          </p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2" role="radiogroup" aria-labelledby="exam-mode-label">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={examMode === 'exam'}
+              onClick={() => setExamMode('exam')}
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                examMode === 'exam'
+                  ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500/40 dark:border-blue-500 dark:bg-blue-950/45 dark:ring-blue-500/35'
+                  : 'border-[var(--line)] bg-[var(--surface-soft)]/70 hover:border-blue-300 dark:hover:border-blue-700'
+              }`}
+            >
+              <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${
+                examMode === 'exam'
+                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-200'
+                  : 'bg-[var(--surface)] text-[var(--muted)]'
+              }`}>
+                <Timer size={20} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-[var(--ink)]">{t.dashboards.modeExamTitle}</span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{t.dashboards.modeExamDescription}</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={examMode === 'trainer'}
+              onClick={() => setExamMode('trainer')}
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                examMode === 'trainer'
+                  ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500/40 dark:border-blue-500 dark:bg-blue-950/45 dark:ring-blue-500/35'
+                  : 'border-[var(--line)] bg-[var(--surface-soft)]/70 hover:border-blue-300 dark:hover:border-blue-700'
+              }`}
+            >
+              <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${
+                examMode === 'trainer'
+                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-200'
+                  : 'bg-[var(--surface)] text-[var(--muted)]'
+              }`}>
+                <GraduationCap size={20} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--ink)]">{t.dashboards.modeTrainerTitle}</span>
+                  <span className="rounded-md bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-blue-500">
+                    {t.dashboards.modeTrainerBadge}
+                  </span>
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{t.dashboards.modeTrainerDescription}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-[var(--muted)] sm:pl-16">
+          <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">{t.dashboards.examCount}</span>
+          {examMode === 'exam' ? (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-soft)] px-3 py-1.5">
+                <Clock3 size={13} aria-hidden="true" /> {t.dashboards.examDuration}
+              </span>
+              <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">
+                {subject === 'geodesy' ? t.dashboards.optionsRangeGeodesy : t.dashboards.optionsFixed4}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">{t.dashboards.trainerNoTimer}</span>
+              <span className="rounded-full bg-[var(--surface-soft)] px-3 py-1.5">{t.dashboards.trainerAnswersTag}</span>
+            </>
+          )}
         </div>
       </section>
 
@@ -140,7 +226,7 @@ export function SubjectDashboardPage({
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {topics.map((topic) => (
-            <button key={topic.id} className="soft-surface group flex min-h-[90px] items-center justify-between gap-3 rounded-xl p-4 text-left transition hover:border-blue-300 hover:bg-blue-50 dark:hover:border-blue-800 dark:hover:bg-blue-950/40" type="button" onClick={() => requestStart(topic.storedTopic)}>
+            <button key={topic.id} className="soft-surface group flex min-h-[90px] items-center justify-between gap-3 rounded-xl p-4 text-left transition hover:border-blue-300 hover:bg-blue-50 dark:hover:border-blue-800 dark:hover:bg-blue-950/40" type="button" onClick={() => requestStart({ kind: 'topic', topic: topic.storedTopic })}>
               <span>
                 <span className="block text-sm font-semibold">{topic.label}</span>
                 <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{topic.description}</span>
@@ -155,22 +241,23 @@ export function SubjectDashboardPage({
         </div>
       </section>
 
-      {pendingTopic !== undefined && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingTopic(undefined) }}>
+      {pendingLaunch !== null && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingLaunch(null) }}>
           <section className="surface w-full max-w-md rounded-2xl p-5" role="dialog" aria-modal="true" aria-labelledby="replace-title">
             <h2 id="replace-title" className="text-lg font-semibold">{t.dashboards.replaceTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{t.dashboards.replaceBody}</p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button className="min-h-11 rounded-xl border border-[var(--line)] px-4 text-sm font-medium" type="button" onClick={() => setPendingTopic(undefined)}>{t.dashboards.stayInCurrent}</button>
-              <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--line)] px-4 text-sm font-medium" to={`/quiz/${activeAttempt?.id}`} onClick={() => setPendingTopic(undefined)}>{t.dashboards.continueBtn}</Link>
+              <button className="min-h-11 rounded-xl border border-[var(--line)] px-4 text-sm font-medium" type="button" onClick={() => setPendingLaunch(null)}>{t.dashboards.stayInCurrent}</button>
+              <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--line)] px-4 text-sm font-medium" to={`/quiz/${activeAttempt?.id}`} onClick={() => setPendingLaunch(null)}>{t.dashboards.continueBtn}</Link>
               <button className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700" type="button" onClick={() => {
                 if (activeAttempt) clearActiveAttempt(window.localStorage, activeAttempt.id, subject)
-                launch(pendingTopic)
+                launch(pendingLaunch)
               }}>{t.dashboards.startNewTest}</button>
             </div>
           </section>
         </div>
       )}
-    </main>
+      </main>
+    </div>
   )
 }

@@ -21,18 +21,40 @@ function renderDashboard() {
 describe('chemistry dashboard', () => {
   beforeEach(() => localStorage.clear())
 
+  it('defaults to untimed 30-question trainer mode with chemistry side backdrop', async () => {
+    const user = userEvent.setup()
+    const { container } = renderDashboard()
+
+    expect(container.querySelector('.quiz-backdrop[data-quiz-subject="chemistry"]')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Химия', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Тренажёр/i })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('30 заданий')).toBeInTheDocument()
+    expect(screen.getByText('Без таймера')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Запустить тренажёр/ }))
+
+    expect(await screen.findByText('Химический тест открыт')).toBeInTheDocument()
+    const attempt = loadState(localStorage, 'chemistry').activeAttempt!
+    expect(attempt.subject).toBe('chemistry')
+    expect(attempt.mode).toBe('trainer')
+    expect(attempt.questionIds).toHaveLength(30)
+    expect(new Set(attempt.questionIds).size).toBe(30)
+    expect(attempt.endsAt).toBeNull()
+  })
+
   it('offers a 30-question shuffled chemistry exam with a 45-minute timer', async () => {
     const user = userEvent.setup()
     renderDashboard()
 
     expect(screen.getByRole('heading', { name: 'Химия', level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Тест \(Экзамен\)/i }))
     expect(screen.getByText('30 заданий')).toBeInTheDocument()
     expect(screen.getByText('45 минут')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Начать тест' }))
+    await user.click(screen.getByRole('button', { name: /Начать тест/ }))
 
     expect(await screen.findByText('Химический тест открыт')).toBeInTheDocument()
     const attempt = loadState(localStorage, 'chemistry').activeAttempt!
     expect(attempt.subject).toBe('chemistry')
+    expect(attempt.mode).toBe('exam')
     expect(attempt.questionIds).toHaveLength(30)
     expect(new Set(attempt.questionIds).size).toBe(30)
     expect(attempt.endsAt! - attempt.startedAt).toBe(45 * 60 * 1_000)

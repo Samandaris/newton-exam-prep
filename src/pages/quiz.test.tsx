@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createExamAttempt, createTopicAttempt } from '../domain/attempts'
+import { createExamAttempt, createTopicAttempt, createTrainerAttempt } from '../domain/attempts'
 import { loadState, saveActiveAttempt } from '../domain/storage'
 import { chemistryQuestions, geodesyQuestions, questions } from '../data/questions'
 import { getHintPresentation } from '../domain/hint-policy'
@@ -221,6 +221,39 @@ describe('shared quiz runner', () => {
     await user.click(screen.getByRole('button', { name: 'Повторить сохранение' }))
     expect(screen.getByText('Результат сохранён')).toBeInTheDocument()
     expect(loadState(localStorage).history).toHaveLength(1)
+  })
+
+  it('runs trainer mode without timer, reveals correct answer immediately, and toggles solution panel', async () => {
+    const user = userEvent.setup()
+    const attempt = createTrainerAttempt(questions, { random: () => 0 })
+    saveActiveAttempt(localStorage, attempt)
+    renderQuiz(attempt.id)
+
+    expect(screen.queryByLabelText(/Осталось/)).not.toBeInTheDocument()
+    expect(screen.getAllByText('Тренажёр').length).toBeGreaterThanOrEqual(1)
+
+    const currentQuestion = questions.find((question) => question.id === attempt.questionIds[0])!
+    const correctDisplayIndex = attempt.optionOrders[currentQuestion.id].indexOf(currentQuestion.correct_index)
+    const correctLetter = String.fromCharCode(65 + correctDisplayIndex)
+    const correctButton = screen.getByRole('button', { name: new RegExp(`Выбрать вариант ${correctLetter}`) })
+    expect(correctButton).toHaveAttribute('data-correct', 'true')
+    expect(correctButton).toHaveClass('border-emerald-500')
+
+    const solutionBtn = screen.getByRole('button', { name: 'Объяснение / Решение' })
+    expect(solutionBtn).toHaveAttribute('aria-expanded', 'false')
+    await user.click(solutionBtn)
+    expect(solutionBtn).toHaveAttribute('aria-expanded', 'true')
+    const region = screen.getByRole('region', { name: 'Объяснение и решение задания' })
+    const solutionPrefix = currentQuestion.solution.split('$')[0].trim()
+    expect(region.textContent).toContain(solutionPrefix)
+
+    await user.click(solutionBtn)
+    expect(screen.queryByRole('region', { name: 'Объяснение и решение задания' })).not.toBeInTheDocument()
+
+    await user.click(solutionBtn)
+    expect(screen.getByRole('region', { name: 'Объяснение и решение задания' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Перейти к заданию 2' }))
+    expect(screen.queryByRole('region', { name: 'Объяснение и решение задания' })).not.toBeInTheDocument()
   })
 
   it('applies changes from two open tabs to the latest saved attempt and ignores a stale tab after completion', async () => {

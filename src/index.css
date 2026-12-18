@@ -175,7 +175,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 }
 
 :root.dark .quiz-backdrop {
-  --quiz-side-opacity: 0.88;
+  --quiz-side-opacity: 0.82;
 }
 
 .quiz-backdrop[data-quiz-subject="math"] {
@@ -272,9 +272,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   position: absolute;
   top: 0;
   bottom: 0;
-  width: clamp(148px, calc((100vw - 1100px) / 2 + 34px), 285px);
+  width: clamp(96px, calc((100vw - 1100px) / 2 + 34px), 285px);
   opacity: var(--quiz-side-opacity);
-  transition: opacity 350ms ease;
+  transition: opacity 320ms ease, visibility 320ms ease;
 }
 
 .quiz-backdrop-panel--left {
@@ -294,16 +294,25 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   to { opacity: 1; }
 }
 
-@media (max-width: 1279px) {
-  .quiz-backdrop-panel {
-    width: 112px;
-    opacity: calc(var(--quiz-side-opacity) * 0.45);
+.trainer-solution-panel {
+  animation: trainerPanelReveal 220ms ease-out both;
+}
+
+@keyframes trainerPanelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1199px) {
   .quiz-backdrop-panel {
-    display: none;
+    opacity: 0;
+    visibility: hidden;
   }
   .quiz-backdrop-glow {
     opacity: 0.35;
@@ -311,7 +320,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quiz-backdrop-stage {
+  .quiz-backdrop-stage,
+  .trainer-solution-panel {
     animation: none !important;
   }
   .quiz-backdrop-panel,

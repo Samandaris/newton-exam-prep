@@ -2,8 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createTopicAttempt, setAnswer } from '../domain/attempts'
-import { completeAttempt } from '../domain/storage'
+import { createTopicAttempt, createTrainerAttempt, setAnswer } from '../domain/attempts'
+import { completeAttempt, LANGUAGE_STORAGE_KEY } from '../domain/storage'
+import { LanguageProvider } from '../state/LanguageProvider'
 import { chemistryQuestions, geodesyQuestions, questions, questionsById } from '../data/questions'
 import { HistoryPage } from './HistoryPage'
 
@@ -87,5 +88,32 @@ describe('test history', () => {
     expect(screen.queryByText('Тема: Интегралы')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'К геодезии' })).toHaveAttribute('href', '/geodesy')
     expect(screen.getByText('0 из 1 верно')).toBeInTheDocument()
+  })
+
+  it('shows a trainer badge for completed trainer attempts in RU and KZ', () => {
+    const attempt = createTrainerAttempt(questions, { now: new Date('2026-12-10T09:30:00').getTime() })
+    completeAttempt(localStorage, { ...attempt, status: 'completed', finishedAt: attempt.startedAt + 120_000 })
+
+    const first = render(
+      <MemoryRouter initialEntries={['/history']}>
+        <LanguageProvider>
+          <HistoryPage />
+        </LanguageProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Пробный экзамен')).toBeInTheDocument()
+    expect(screen.getByText('Тренажёр')).toBeInTheDocument()
+    first.unmount()
+
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'kz')
+    render(
+      <MemoryRouter initialEntries={['/history']}>
+        <LanguageProvider>
+          <HistoryPage />
+        </LanguageProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Сынақ емтихан')).toBeInTheDocument()
+    expect(screen.getByText('Жаттықтырушы')).toBeInTheDocument()
   })
 })

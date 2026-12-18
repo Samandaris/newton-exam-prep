@@ -16,7 +16,7 @@ export interface Question {
   verification_status: string
 }
 
-export type AttemptMode = 'exam' | 'topic' | 'retry'
+export type AttemptMode = 'exam' | 'trainer' | 'topic' | 'retry'
 export type AttemptStatus = 'active' | 'completed'
 export type Subject = 'math' | 'chemistry' | 'geodesy'
 

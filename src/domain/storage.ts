@@ -20,7 +20,7 @@ function isAttempt(value: unknown, subject: Subject = 'math'): value is Attempt 
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const attempt = value as Partial<Attempt>
   if (typeof attempt.id !== 'string' || !attempt.id
-    || !['exam', 'topic', 'retry'].includes(attempt.mode ?? '')
+    || !['exam', 'trainer', 'topic', 'retry'].includes(attempt.mode ?? '')
     || !['active', 'completed'].includes(attempt.status ?? '')
     || typeof attempt.title !== 'string'
     || (attempt.subject !== undefined && attempt.subject !== subject)

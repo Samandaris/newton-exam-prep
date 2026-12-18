@@ -68,17 +68,25 @@ function buildAttempt(
   }
 }
 
-export function createExamAttempt(questions: Question[], options: AttemptOptions = {}): Attempt {
+function selectExamQuestions(questions: Question[], options: AttemptOptions = {}): Question[] {
   const count = options.limit ?? EXAM_QUESTION_COUNT
   const families = groupQuestionsByFamily(questions)
   if (families.size < count) throw new Error(`Для пробного экзамена нужно не менее ${count} семейств`)
 
   const random = options.random ?? Math.random
-  const selected = shuffle([...families.values()], random)
+  return shuffle([...families.values()], random)
     .slice(0, count)
     .map((family) => randomItem(family, random))
+}
 
+export function createExamAttempt(questions: Question[], options: AttemptOptions = {}): Attempt {
+  const selected = selectExamQuestions(questions, options)
   return buildAttempt(selected, 'exam', 'Пробный экзамен', null, options)
+}
+
+export function createTrainerAttempt(questions: Question[], options: AttemptOptions = {}): Attempt {
+  const selected = selectExamQuestions(questions, options)
+  return buildAttempt(selected, 'trainer', 'Тренажёр', null, options)
 }
 
 export function createTopicAttempt(questions: Question[], topic: string, options: AttemptOptions = {}): Attempt {

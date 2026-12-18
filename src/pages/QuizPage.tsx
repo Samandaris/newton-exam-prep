@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Clock3, Flag, ListChecks } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Clock3, Flag, GraduationCap, ListChecks } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmFinishDialog } from '../components/ConfirmFinishDialog'
 import { HintPanel } from '../components/HintPanel'
@@ -42,6 +42,7 @@ export function QuizPage() {
   const [attempt, setAttempt] = useState<Attempt | null>(() => findAttempt(attemptId))
   const [now, setNow] = useState(() => Date.now())
   const [hintOpen, setHintOpen] = useState(false)
+  const [solutionOpen, setSolutionOpen] = useState(false)
   const [finishOpen, setFinishOpen] = useState(false)
   const [storageError, setStorageError] = useState<QuizStorageError>(null)
   const completedId = useRef<string | null>(null)
@@ -120,6 +121,7 @@ export function QuizPage() {
     : ''
   const progress = attempt ? (answeredCount / attempt.questionIds.length) * 100 : 0
   const remaining = attempt?.endsAt === null || !attempt ? null : attempt.endsAt - now
+  const isTrainer = attempt?.mode === 'trainer'
 
   const changeAttempt = (update: (current: Attempt) => Attempt) => {
     if (!attempt) return
@@ -149,6 +151,7 @@ export function QuizPage() {
   const moveTo = (index: number) => {
     changeAttempt((current) => setCurrentQuestion(current, index))
     setHintOpen(false)
+    setSolutionOpen(false)
   }
 
   const toggleHint = () => {
@@ -257,6 +260,11 @@ export function QuizPage() {
           <div className="mb-4 flex items-center justify-between gap-3 text-xs font-medium text-[var(--muted)]">
             <span>{question.subtopic || getDisplayTopic(question.topic, language)}</span>
             {attempt.mode === 'exam' && <span className="inline-flex items-center gap-1"><Flag size={13} aria-hidden="true" /> {t.quiz.examBadge}</span>}
+            {isTrainer && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+                <GraduationCap size={13} aria-hidden="true" /> {t.quiz.trainerBadge}
+              </span>
+            )}
           </div>
           <h2 id="question-heading" className="mb-4 text-lg font-semibold leading-7 sm:text-xl">{t.quiz.questionWord} {attempt.currentIndex + 1}</h2>
           <div className="mb-6 rounded-xl bg-[var(--surface-soft)] p-4 text-base leading-7 sm:p-5">
@@ -265,26 +273,48 @@ export function QuizPage() {
           <div className="space-y-3" role="group" aria-label={t.quiz.optionsAria}>
             {optionOrder.map((originalIndex, displayIndex) => {
               const selected = attempt.answers[currentQuestionId] === originalIndex
+              const isCorrect = originalIndex === question.correct_index
+              const showCorrect = isTrainer ? isCorrect : selected
+              const showWrong = isTrainer && selected && !isCorrect
               const letter = String.fromCharCode(65 + displayIndex)
+              const buttonTone = showCorrect
+                ? 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-300 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-100 dark:ring-emerald-800'
+                : showWrong
+                  ? 'border-red-400 bg-red-50/70 text-red-950 ring-1 ring-red-300 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100 dark:ring-red-900'
+                  : 'border-[var(--line)] bg-[var(--surface)] hover:border-blue-300 hover:bg-blue-50/50 dark:hover:border-blue-800 dark:hover:bg-blue-950/30'
+              const badgeTone = showCorrect
+                ? 'bg-emerald-600 text-white dark:bg-emerald-700'
+                : showWrong
+                  ? 'bg-red-600 text-white dark:bg-red-700'
+                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
               return (
                 <button
                   key={`${originalIndex}-${displayIndex}`}
-                  className={`flex min-h-[60px] w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition sm:min-h-[66px] ${selected ? 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-300 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-100 dark:ring-emerald-800' : 'border-[var(--line)] bg-[var(--surface)] hover:border-blue-300 hover:bg-blue-50/50 dark:hover:border-blue-800 dark:hover:bg-blue-950/30'}`}
+                  className={`flex min-h-[60px] w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition sm:min-h-[66px] ${buttonTone}`}
                   type="button"
                   aria-label={`${t.quiz.chooseOptionPrefix} ${letter}: ${accessibleOptionText(question.options[originalIndex], language)}`}
                   aria-pressed={selected}
                   data-selected={selected}
+                  data-correct={isTrainer ? isCorrect : undefined}
                   onClick={() => chooseAnswer(originalIndex)}
                 >
-                  <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${selected ? 'bg-emerald-600 text-white dark:bg-emerald-700' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{letter}</span>
+                  <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${badgeTone}`}>{letter}</span>
                   <span className="min-w-0 flex-1"><MathContent content={question.options[originalIndex]} /></span>
-                  {selected && <Check size={17} className="shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />}
+                  {showCorrect && <Check size={17} className="shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />}
                 </button>
               )
             })}
           </div>
 
-          <HintPanel {...getHintPresentation(question, question.type !== 'theoretical', language)} open={hintOpen} onToggle={toggleHint} />
+          <HintPanel
+            {...getHintPresentation(question, question.type !== 'theoretical', language)}
+            open={hintOpen}
+            onToggle={toggleHint}
+            solution={isTrainer ? question.solution : undefined}
+            solutionFormula={isTrainer ? question.formula : undefined}
+            solutionOpen={isTrainer ? solutionOpen : false}
+            onToggleSolution={isTrainer ? () => setSolutionOpen((open) => !open) : undefined}
+          />
 
           <div className="quiz-mobile-footer surface mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-2xl p-2 sm:static sm:mt-7 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
             <button className="inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-[var(--line)] px-1 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 min-[360px]:gap-2 min-[360px]:px-2 min-[360px]:text-xs min-[400px]:text-sm" type="button" disabled={attempt.currentIndex === 0} onClick={() => moveTo(attempt.currentIndex - 1)}>
