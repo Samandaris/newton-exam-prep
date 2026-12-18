@@ -1,9 +1,10 @@
-import type { Attempt, PersistedState, Subject, Theme } from './types'
+import type { Attempt, Language, PersistedState, Subject, Theme } from './types'
 import { trackAttemptCompleted } from '../analytics'
 
 export const STORAGE_KEY = 'exam-prep:state:v1'
 export const CHEMISTRY_STORAGE_KEY = 'exam-prep:chemistry:state:v1'
 export const GEODESY_STORAGE_KEY = 'exam-prep:geodesy:state:v1'
+export const LANGUAGE_STORAGE_KEY = 'exam-prep:language:v1'
 
 export function getStorageKeyForSubject(subject: Subject = 'math'): string {
   if (subject === 'chemistry') return CHEMISTRY_STORAGE_KEY
@@ -128,6 +129,23 @@ export function clearActiveAttempt(storage: Storage, attemptId: string, subject:
 export function saveTheme(storage: Storage, theme: Theme): boolean {
   const state = loadState(storage)
   return saveState(storage, { ...state, theme })
+}
+
+export function loadLanguage(storage: Storage): Language {
+  try {
+    return storage.getItem(LANGUAGE_STORAGE_KEY) === 'kz' ? 'kz' : 'ru'
+  } catch {
+    return 'ru'
+  }
+}
+
+export function saveLanguage(storage: Storage, language: Language): boolean {
+  try {
+    storage.setItem(LANGUAGE_STORAGE_KEY, language)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function completeAttempt(storage: Storage, attempt: Attempt, subject: Subject = attempt.subject ?? 'math'): PersistedState {

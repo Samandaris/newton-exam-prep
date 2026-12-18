@@ -1,14 +1,17 @@
-import { CHEMISTRY_TOPICS } from '../domain/topics'
+import { getTopicsForSubject } from '../domain/topics'
 import { chemistryQuestions } from '../data/questions'
+import { useLanguage } from '../state/useLanguage'
 import { SubjectDashboardPage } from './SubjectDashboardPage'
 
 export function ChemistryDashboardPage() {
+  const { language, t } = useLanguage()
+
   return <SubjectDashboardPage
     subject="chemistry"
-    title="Химия"
-    description="171 задание в шести тематических категориях. Решай задачи и разбирай химические реакции."
+    title={t.subjects.chemistry}
+    description={t.dashboards.chemistryDescription}
     historyPath="/chemistry/history"
     questions={chemistryQuestions}
-    topics={CHEMISTRY_TOPICS}
+    topics={getTopicsForSubject('chemistry', language)}
   />
 }

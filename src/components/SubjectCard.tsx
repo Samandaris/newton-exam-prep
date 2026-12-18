@@ -1,5 +1,6 @@
 import { ArrowUpRight, Calculator, FlaskConical, Languages, LockKeyhole, MapPinned } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../state/useLanguage'
 
 export interface SubjectCardProps {
   title: string
@@ -12,6 +13,7 @@ export interface SubjectCardProps {
 const iconFor = { math: Calculator, english: Languages, chemistry: FlaskConical, geodesy: MapPinned }
 
 export function SubjectCard({ title, description, href, available, icon }: SubjectCardProps) {
+  const { t } = useLanguage()
   const Icon = iconFor[icon]
   const content = (
     <>
@@ -24,7 +26,7 @@ export function SubjectCard({ title, description, href, available, icon }: Subje
       </span>
       {available ? <ArrowUpRight size={19} className="shrink-0 text-blue-600 dark:text-blue-300" aria-hidden="true" /> : (
         <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--line)] px-2.5 text-xs font-medium text-[var(--muted)]">
-          <LockKeyhole size={13} aria-hidden="true" /> Скоро
+          <LockKeyhole size={13} aria-hidden="true" /> {t.home.soonBadge}
         </span>
       )}
     </>
@@ -33,5 +35,5 @@ export function SubjectCard({ title, description, href, available, icon }: Subje
 
   return available && href
     ? <Link className={classes} to={href} aria-label={`${title}. ${description}`}>{content}</Link>
-    : <div className={classes} aria-disabled="true" aria-label={`${title}. Скоро. ${description}`}>{content}</div>
+    : <div className={classes} aria-disabled="true" aria-label={`${title}. ${t.home.soonBadge}. ${description}`}>{content}</div>
 }

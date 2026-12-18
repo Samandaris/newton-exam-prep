@@ -1,4 +1,5 @@
 import { Lightbulb } from 'lucide-react'
+import { useLanguage } from '../state/useLanguage'
 import { MathContent } from './MathContent'
 
 interface HintPanelProps {
@@ -9,6 +10,8 @@ interface HintPanelProps {
 }
 
 export function HintPanel({ hint, formula, open, onToggle }: HintPanelProps) {
+  const { t } = useLanguage()
+
   return (
     <div className="mt-5">
       <button
@@ -18,12 +21,12 @@ export function HintPanel({ hint, formula, open, onToggle }: HintPanelProps) {
         onClick={onToggle}
       >
         <Lightbulb size={17} className="text-amber-600 dark:text-amber-300" aria-hidden="true" />
-        {open ? 'Скрыть подсказку' : 'Подсказка'}
+        {open ? t.hintPanel.hide : t.hintPanel.show}
       </button>
       {open && (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="region" aria-label="Подсказка">
-          {formula && <div className="mb-3 border-b border-amber-200/80 pb-3 dark:border-amber-900/80"><h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">Формула</h3><MathContent content={formula} /></div>}
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">Подсказка</h3>
+        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="region" aria-label={t.hintPanel.regionAria}>
+          {formula && <div className="mb-3 border-b border-amber-200/80 pb-3 dark:border-amber-900/80"><h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">{t.hintPanel.formula}</h3><MathContent content={formula} /></div>}
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">{t.hintPanel.hintHeading}</h3>
           <MathContent content={hint} />
         </div>
       )}

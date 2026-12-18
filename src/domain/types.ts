@@ -50,6 +50,7 @@ export interface AttemptSummary {
 }
 
 export type Theme = 'light' | 'dark'
+export type Language = 'ru' | 'kz'
 
 export interface PersistedState {
   version: 1

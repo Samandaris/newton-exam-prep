@@ -3,18 +3,16 @@ import { ArrowLeft, BookOpenCheck, Clock3, Lightbulb, RotateCcw } from 'lucide-r
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QuestionReview, type ReviewStatus } from '../components/QuestionReview'
 import { ScoreRing } from '../components/ScoreRing'
-import { getQuestionMapForSubject, getQuestionsForSubject } from '../data/questions'
+import { getQuestionsForSubject } from '../data/questions'
+import { useSubjectQuestions } from '../data/useSubjectQuestions'
 import { createRetryAttempt, gradeAttempt, isAttemptExpired } from '../domain/attempts'
 import { clearActiveAttempt, completeAttempt, loadState, saveActiveAttempt } from '../domain/storage'
 import type { Attempt } from '../domain/types'
+import { getAttemptTitle } from '../i18n/format'
+import { useLanguage } from '../state/useLanguage'
 
 type ResultFilter = 'all' | ReviewStatus
-const filters: { id: ResultFilter; label: string }[] = [
-  { id: 'all', label: 'Все' },
-  { id: 'correct', label: 'Верные' },
-  { id: 'incorrect', label: 'Ошибки' },
-  { id: 'skipped', label: 'Пропуски' },
-]
+type ResultsStorageError = 'otherTab' | 'saveRetry' | 'saveExpired' | null
 
 function findAttempt(id: string | undefined): Attempt | null {
   if (!id) return null
@@ -33,16 +31,54 @@ function formatElapsed(milliseconds: number): string {
 export function ResultsPage() {
   const { attemptId } = useParams()
   const navigate = useNavigate()
+  const { language, t } = useLanguage()
   const attempt = useMemo(() => findAttempt(attemptId), [attemptId])
   const [filter, setFilter] = useState<ResultFilter>('all')
   const [pendingRetry, setPendingRetry] = useState<Attempt | null>(null)
-  const [storageError, setStorageError] = useState<string | null>(null)
+  const [storageError, setStorageError] = useState<ResultsStorageError>(null)
+  const {
+    questionsById: subjectQuestionsById,
+    loading: questionsLoading,
+    error: questionsError,
+    retry: retryLoadQuestions,
+  } = useSubjectQuestions(attempt?.subject, language)
 
   if (!attempt) {
-    return <main className="page-container py-12"><section className="surface mx-auto max-w-lg rounded-2xl p-6 text-center"><h1 className="text-xl font-semibold">Результат не найден</h1><p className="mt-2 text-sm text-[var(--muted)]">Попытка отсутствует в истории этого браузера.</p><Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white" to="/history">Открыть историю</Link></section></main>
+    return <main className="page-container py-12"><section className="surface mx-auto max-w-lg rounded-2xl p-6 text-center"><h1 className="text-xl font-semibold">{t.results.notFoundTitle}</h1><p className="mt-2 text-sm text-[var(--muted)]">{t.results.notFoundBody}</p><Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white" to="/history">{t.results.openHistory}</Link></section></main>
   }
 
-  const subjectQuestionsById = getQuestionMapForSubject(attempt.subject)
+  if (questionsLoading) {
+    return (
+      <main className="page-container py-12 text-center text-sm text-[var(--muted)]" aria-busy="true">
+        {t.app.loadingQuestions}
+      </main>
+    )
+  }
+
+  if (questionsError || !subjectQuestionsById) {
+    return (
+      <main className="page-container py-12">
+        <section className="surface mx-auto max-w-lg rounded-2xl p-6 text-center">
+          <p className="text-sm text-[var(--muted)]">{t.app.loadQuestionsError}</p>
+          <button
+            type="button"
+            onClick={retryLoadQuestions}
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            {t.app.retryLoad}
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  const filters: { id: ResultFilter; label: string }[] = [
+    { id: 'all', label: t.results.filters.all },
+    { id: 'correct', label: t.results.filters.correct },
+    { id: 'incorrect', label: t.results.filters.incorrect },
+    { id: 'skipped', label: t.results.filters.skipped },
+  ]
+
   const summary = gradeAttempt(attempt, subjectQuestionsById)
   const results = attempt.questionIds.map((id, index) => {
     const question = subjectQuestionsById.get(id)
@@ -54,14 +90,14 @@ export function ResultsPage() {
   const startRetry = (replaceAttemptId?: string) => {
     if (replaceAttemptId) clearActiveAttempt(window.localStorage, replaceAttemptId, attempt.subject)
     if (loadState(window.localStorage, attempt.subject).activeAttempt) {
-      setStorageError('Другая попытка уже запущена в соседней вкладке. Перейдите к ней и повторите действие.')
+      setStorageError('otherTab')
       setPendingRetry(null)
       return
     }
     const next = createRetryAttempt(attempt, getQuestionsForSubject(attempt.subject))
     if (!next) return
     if (!saveActiveAttempt(window.localStorage, next, attempt.subject)) {
-      setStorageError('Не удалось сохранить повтор. Проверьте доступное место в хранилище браузера.')
+      setStorageError('saveRetry')
       setPendingRetry(null)
       return
     }
@@ -75,7 +111,7 @@ export function ResultsPage() {
     if (active && isAttemptExpired(active)) {
       const nextState = completeAttempt(window.localStorage, { ...active, status: 'completed', finishedAt: active.endsAt ?? Date.now() }, attempt.subject)
       if (!nextState.history.some((item) => item.id === active.id)) {
-        setStorageError('Не удалось сохранить результат завершившегося экзамена. Освободите место и повторите действие.')
+        setStorageError('saveExpired')
         return
       }
       startRetry()
@@ -88,27 +124,31 @@ export function ResultsPage() {
     startRetry()
   }
 
+  const summaryLine = language === 'kz'
+    ? `${summary.total} ${t.results.correctSummaryMiddle} ${summary.correct} ${t.results.correctSummarySuffix}`
+    : `${summary.correct} ${t.results.correctSummaryMiddle} ${summary.total} ${t.results.correctSummarySuffix}`
+
   return (
     <main className="page-container py-5 sm:py-8">
-      <Link to={attempt.subject === 'chemistry' ? '/chemistry/history' : attempt.subject === 'geodesy' ? '/geodesy/history' : '/history'} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> История тестов</Link>
+      <Link to={attempt.subject === 'chemistry' ? '/chemistry/history' : attempt.subject === 'geodesy' ? '/geodesy/history' : '/history'} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--muted)] hover:text-blue-700 dark:hover:text-blue-300"><ArrowLeft size={16} aria-hidden="true" /> {t.results.backHistory}</Link>
 
-      {storageError && <p className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100" role="alert">{storageError}</p>}
+      {storageError && <p className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100" role="alert">{t.results.storageErrors[storageError]}</p>}
 
       <section className="surface rounded-2xl p-4 sm:p-6" aria-labelledby="result-heading">
         <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
           <ScoreRing score={summary.score} />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">{attempt.title}</p>
-            <h1 id="result-heading" className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Результат теста</h1>
-            <p className="mt-2 text-sm text-[var(--muted)]">{summary.correct} из {summary.total} заданий выполнено верно</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">{getAttemptTitle(attempt, language)}</p>
+            <h1 id="result-heading" className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{t.results.heading}</h1>
+            <p className="mt-2 text-sm text-[var(--muted)]">{summaryLine}</p>
             <div className="mt-4 grid w-full grid-cols-3 gap-2 sm:max-w-md">
-              <div className="rounded-xl bg-emerald-50 px-2 py-3 text-center dark:bg-emerald-950/40"><div className="text-xl font-bold text-emerald-800 dark:text-emerald-200">{summary.correct}</div><div className="text-[11px] leading-4 text-emerald-800 dark:text-emerald-200">Правильные</div></div>
-              <div className="rounded-xl bg-red-50 px-2 py-3 text-center dark:bg-red-950/40"><div className="text-xl font-bold text-red-800 dark:text-red-200">{summary.incorrect}</div><div className="text-[11px] leading-4 text-red-800 dark:text-red-200">Ошибки</div></div>
-              <div className="rounded-xl bg-slate-100 px-2 py-3 text-center dark:bg-slate-800"><div className="text-xl font-bold">{summary.skipped}</div><div className="text-[11px] leading-4 text-[var(--muted)]">Пропуски</div></div>
+              <div className="rounded-xl bg-emerald-50 px-2 py-3 text-center dark:bg-emerald-950/40"><div className="text-xl font-bold text-emerald-800 dark:text-emerald-200">{summary.correct}</div><div className="text-[11px] leading-4 text-emerald-800 dark:text-emerald-200">{t.results.statCorrect}</div></div>
+              <div className="rounded-xl bg-red-50 px-2 py-3 text-center dark:bg-red-950/40"><div className="text-xl font-bold text-red-800 dark:text-red-200">{summary.incorrect}</div><div className="text-[11px] leading-4 text-red-800 dark:text-red-200">{t.results.statIncorrect}</div></div>
+              <div className="rounded-xl bg-slate-100 px-2 py-3 text-center dark:bg-slate-800"><div className="text-xl font-bold">{summary.skipped}</div><div className="text-[11px] leading-4 text-[var(--muted)]">{t.results.statSkipped}</div></div>
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-[var(--muted)] sm:justify-start">
-              <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden="true" /> Время: {formatElapsed(summary.elapsedMs)}</span>
-              <span className="inline-flex items-center gap-1.5"><Lightbulb size={14} aria-hidden="true" /> Подсказки: {summary.hintCount}</span>
+              <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden="true" /> {t.results.timePrefix} {formatElapsed(summary.elapsedMs)}</span>
+              <span className="inline-flex items-center gap-1.5"><Lightbulb size={14} aria-hidden="true" /> {t.results.hintsPrefix} {summary.hintCount}</span>
             </div>
           </div>
         </div>
@@ -117,33 +157,33 @@ export function ResultsPage() {
       <section className="mt-6" aria-labelledby="review-heading">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="review-heading" className="text-xl font-semibold">Разбор заданий</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">Откройте карточку, чтобы посмотреть решение</p>
+            <h2 id="review-heading" className="text-xl font-semibold">{t.results.reviewHeading}</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">{t.results.reviewHint}</p>
           </div>
-          <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-[var(--surface-soft)] p-1" role="group" aria-label="Фильтры заданий">
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-[var(--surface-soft)] p-1" role="group" aria-label={t.results.filtersAria}>
             {filters.map((item) => <button key={item.id} type="button" className={`min-h-11 min-w-11 shrink-0 rounded-lg px-1 text-xs font-semibold transition sm:px-3 ${filter === item.id ? 'bg-[var(--surface)] text-blue-700 shadow-sm dark:text-blue-300' : 'text-[var(--muted)] hover:text-[var(--ink)]'}`} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}
           </div>
         </div>
         <div className="space-y-3">
           {results.map(({ id, index, question }) => <QuestionReview key={id} attempt={attempt} question={question!} number={index + 1} />)}
-          {results.length === 0 && <div className="surface rounded-2xl p-6 text-center text-sm text-[var(--muted)]">В этой категории заданий нет.</div>}
+          {results.length === 0 && <div className="surface rounded-2xl p-6 text-center text-sm text-[var(--muted)]">{t.results.emptyFilter}</div>}
         </div>
       </section>
 
-      <nav className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Действия после теста">
-        {summary.missedQuestionIds.length > 0 && <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 sm:col-span-1" type="button" onClick={retry}><RotateCcw size={16} aria-hidden="true" /> Повторить ошибки</button>}
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to={attempt.subject === 'chemistry' ? '/chemistry' : attempt.subject === 'geodesy' ? '/geodesy' : '/math'}><BookOpenCheck size={16} aria-hidden="true" /> Новый тест</Link>
-        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to="/">На главную</Link>
+      <nav className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label={t.results.actionsAria}>
+        {summary.missedQuestionIds.length > 0 && <button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 sm:col-span-1" type="button" onClick={retry}><RotateCcw size={16} aria-hidden="true" /> {t.results.retryMistakes}</button>}
+        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to={attempt.subject === 'chemistry' ? '/chemistry' : attempt.subject === 'geodesy' ? '/geodesy' : '/math'}><BookOpenCheck size={16} aria-hidden="true" /> {t.results.newTest}</Link>
+        <Link className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-semibold hover:border-blue-300" to="/">{t.results.toHome}</Link>
       </nav>
 
       {pendingRetry && <div className="fixed inset-0 z-40 grid place-items-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingRetry(null) }}>
         <section className="surface w-full max-w-md rounded-2xl p-5" role="dialog" aria-modal="true" aria-labelledby="retry-replace-title">
-          <h2 id="retry-replace-title" className="text-lg font-semibold">Есть незавершённый тест</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Продолжить «{pendingRetry.title}» или заменить эту попытку повтором ошибок?</p>
+          <h2 id="retry-replace-title" className="text-lg font-semibold">{t.results.retryTitle}</h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{t.results.retryBodyPrefix}{getAttemptTitle(pendingRetry, language)}{t.results.retryBodySuffix}</p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button className="min-h-11 rounded-xl border border-[var(--line)] px-4 text-sm font-medium" type="button" onClick={() => setPendingRetry(null)}>Остаться здесь</button>
-            <button className="min-h-11 rounded-xl border border-[var(--line)] px-4 text-sm font-medium" type="button" onClick={() => navigate(`/quiz/${pendingRetry.id}`)}>Продолжить текущий тест</button>
-            <button className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700" type="button" onClick={() => startRetry(pendingRetry.id)}>Начать повтор ошибок</button>
+            <button className="min-h-11 rounded-xl border border-[var(--line)] px-4 text-sm font-medium" type="button" onClick={() => setPendingRetry(null)}>{t.results.stayHere}</button>
+            <button className="min-h-11 rounded-xl border border-[var(--line)] px-4 text-sm font-medium" type="button" onClick={() => navigate(`/quiz/${pendingRetry.id}`)}>{t.results.continueCurrent}</button>
+            <button className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700" type="button" onClick={() => startRetry(pendingRetry.id)}>{t.results.startRetry}</button>
           </div>
         </section>
       </div>}

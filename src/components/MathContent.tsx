@@ -1,4 +1,5 @@
 import katex from 'katex'
+import { useLanguage } from '../state/useLanguage'
 
 type Segment = { kind: 'text'; value: string } | { kind: 'math'; value: string; display: boolean }
 
@@ -40,13 +41,14 @@ function renderMath(value: string, display: boolean): string | null {
 }
 
 export function MathContent({ content, className = '' }: { content: string; className?: string }) {
+  const { t } = useLanguage()
   return (
     <div className={`math-content ${className}`.trim()}>
       {splitContent(content).map((segment, index) => {
         if (segment.kind === 'text') return <span className="math-prose" key={`text-${index}`}>{segment.value}</span>
         const rendered = renderMath(segment.value, segment.display)
         if (!rendered) {
-          return <span className="math-error" role="status" aria-label="Формула недоступна" key={`error-${index}`}>Формула недоступна</span>
+          return <span className="math-error" role="status" aria-label={t.mathContent.unavailable} key={`error-${index}`}>{t.mathContent.unavailable}</span>
         }
         return segment.display
           ? <div className="math-scroll" key={`display-${index}`}><span dangerouslySetInnerHTML={{ __html: rendered }} /></div>

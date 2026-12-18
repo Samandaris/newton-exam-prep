@@ -1,4 +1,5 @@
 import type { Attempt } from '../domain/types'
+import { useLanguage } from '../state/useLanguage'
 
 interface QuestionNavigatorProps {
   attempt: Attempt
@@ -7,8 +8,10 @@ interface QuestionNavigatorProps {
 }
 
 export function QuestionNavigator({ attempt, onNavigate, compact = false }: QuestionNavigatorProps) {
+  const { t } = useLanguage()
+
   return (
-    <nav aria-label={compact ? 'Номера заданий в мобильной панели' : 'Навигация по заданиям'}>
+    <nav aria-label={compact ? t.navigator.compactAria : t.navigator.defaultAria}>
       <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-4">
         {attempt.questionIds.map((id, index) => {
           const current = index === attempt.currentIndex
@@ -26,7 +29,7 @@ export function QuestionNavigator({ attempt, onNavigate, compact = false }: Ques
               key={id}
               className={`${base} ${color}`}
               type="button"
-              aria-label={`${compact ? 'Мобильная панель: ' : ''}Перейти к заданию ${index + 1}`}
+              aria-label={`${compact ? t.navigator.mobilePrefix : ''}${t.navigator.goToQuestion} ${index + 1}`}
               aria-current={current ? 'step' : undefined}
               data-state={state}
               onClick={() => onNavigate(index)}

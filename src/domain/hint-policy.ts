@@ -1,5 +1,5 @@
 import { getFamilyId } from './questions'
-import type { Question } from './types'
+import type { Language, Question } from './types'
 
 export interface HintPresentation {
   hint: string
@@ -13,6 +13,15 @@ const safeFamilyHints: Record<string, string> = {
   'MATH-049': 'Вспомните название угла между положительной действительной полуосью и радиус-вектором.',
   'MATH-059': 'Представьте подынтегральное выражение через стандартную тригонометрическую функцию и найдите первообразную.',
   'MATH-060': 'После подстановки выразите дифференциал через новую переменную и упростите корень в знаменателе.',
+}
+
+const safeFamilyHintsKz: Record<string, string> = {
+  'MATH-016': 'Жүйенің теңдігін қанағаттандыратын айқын вектор бар-жоғын тексеріңіз.',
+  'MATH-034': 'Комплекс жазықтықтағы нүктенің орналасуын және берілген мәндер аралығын ескеріңіз.',
+  'MATH-042': 'Меншіксіз интегралдардың екі тегінің анықтамаларын салыстырып, шектерге назар аударыңыз.',
+  'MATH-049': 'Оң нақты жарты ось пен радиус-вектор арасындағы бұрыштың атауын еске түсіріңіз.',
+  'MATH-059': 'Интеграл астындағы өрнекті стандартты тригонометриялық функция арқылы жазып, алғашқы функциясын табыңыз.',
+  'MATH-060': 'Ауыстырудан кейін дифференциалды жаңа айнымалы арқылы өрнектеп, бөлшек бөліміндегі түбірді ықшамдаңыз.',
 }
 
 function normalize(value: string): string {
@@ -35,7 +44,7 @@ function answerAppearsIn(question: Question, candidate: string): boolean {
   if (!answer || !hint) return false
   if (` ${hint} `.includes(` ${answer} `)) return true
 
-  if (/(нулев|zero)/i.test(question.options[question.correct_index] ?? '') && /(?:=\s*0|\b0\b|нулев)/i.test(candidate)) return true
+  if (/(нулев|нөлдік|zero)/i.test(question.options[question.correct_index] ?? '') && /(?:=\s*0|\b0\b|нулев|нөлдік)/i.test(candidate)) return true
 
   const words = answer.split(' ').filter((word) => word.length >= 5 || ['tan', 'cot', 'sin', 'cos', 'sec', 'csc', 'pi'].includes(word))
   return words.some((word) => {
@@ -45,18 +54,24 @@ function answerAppearsIn(question: Question, candidate: string): boolean {
   })
 }
 
-export function getHintPresentation(question: Question, includeFormula = question.type !== 'theoretical'): HintPresentation {
+export function getHintPresentation(
+  question: Question,
+  includeFormula = question.type !== 'theoretical',
+  language: Language = 'ru',
+): HintPresentation {
   const familyId = getFamilyId(question)
-  const predefinedSafeHint = safeFamilyHints[familyId]
+  const predefinedSafeHint = language === 'kz' ? safeFamilyHintsKz[familyId] : safeFamilyHints[familyId]
   if (predefinedSafeHint) return { hint: predefinedSafeHint }
 
   const hintLeaks = answerAppearsIn(question, question.hint)
   const formula = includeFormula && !answerAppearsIn(question, question.formula) ? question.formula : undefined
 
+  const fallbackHint = language === 'kz'
+    ? 'Жауапты бірден есептеуге көшпей, сәйкес ережені анықтап, оны есептің шартына қолданыңыз.'
+    : 'Определите подходящее правило и примените его к условию, не переходя сразу к вычислению ответа.'
+
   return {
-    hint: hintLeaks
-      ? 'Определите подходящее правило и примените его к условию, не переходя сразу к вычислению ответа.'
-      : question.hint,
+    hint: hintLeaks ? fallbackHint : question.hint,
     formula,
   }
 }

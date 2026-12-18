@@ -1,6 +1,7 @@
 import chemistryTopicData from '../data/chemistry-topics.json'
 import geodesyTopicData from '../data/geodesy-topics.json'
-import type { Subject } from './types'
+import { TOPIC_TRANSLATIONS_KZ } from '../i18n/kz'
+import type { Language, Subject } from './types'
 
 export interface TopicDefinition {
   id: string
@@ -61,16 +62,37 @@ export const GEODESY_TOPICS: TopicDefinition[] = geodesyTopicData.map((topic) =>
   uniqueFamilyCount: topic.uniqueFamilyCount,
 }))
 
-export function getTopicsForSubject(subject: Subject): TopicDefinition[] {
-  if (subject === 'chemistry') return CHEMISTRY_TOPICS
-  if (subject === 'geodesy') return GEODESY_TOPICS
-  return MATH_TOPICS
+function localizeTopic(topic: TopicDefinition, language: Language): TopicDefinition {
+  if (language === 'ru') return topic
+  const translated = TOPIC_TRANSLATIONS_KZ[topic.storedTopic]
+  if (!translated) return topic
+  return {
+    ...topic,
+    label: translated.label,
+    description: translated.description,
+  }
+}
+
+export function getTopicsForSubject(subject: Subject, language: Language = 'ru'): TopicDefinition[] {
+  const topics = subject === 'chemistry'
+    ? CHEMISTRY_TOPICS
+    : subject === 'geodesy'
+      ? GEODESY_TOPICS
+      : MATH_TOPICS
+  return language === 'ru' ? topics : topics.map((topic) => localizeTopic(topic, language))
 }
 
 export function getStoredTopic(topic: string, subject: Subject = 'math'): string {
   return getTopicsForSubject(subject).find((item) => item.label === topic || item.storedTopic === topic)?.storedTopic ?? topic
 }
 
-export function getDisplayTopic(topic: string): string {
-  return [...MATH_TOPICS, ...CHEMISTRY_TOPICS, ...GEODESY_TOPICS].find((item) => item.storedTopic === topic)?.label ?? topic
+export function getDisplayTopic(topic: string, language: Language = 'ru'): string {
+  const found = [...MATH_TOPICS, ...CHEMISTRY_TOPICS, ...GEODESY_TOPICS].find(
+    (item) => item.storedTopic === topic || item.label === topic,
+  )
+  if (!found) return topic
+  if (language === 'kz') {
+    return TOPIC_TRANSLATIONS_KZ[found.storedTopic]?.label ?? found.label
+  }
+  return found.label
 }

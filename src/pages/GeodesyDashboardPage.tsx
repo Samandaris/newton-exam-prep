@@ -1,14 +1,17 @@
-import { GEODESY_TOPICS } from '../domain/topics'
+import { getTopicsForSubject } from '../domain/topics'
 import { geodesyQuestions } from '../data/questions'
+import { useLanguage } from '../state/useLanguage'
 import { SubjectDashboardPage } from './SubjectDashboardPage'
 
 export function GeodesyDashboardPage() {
+  const { language, t } = useLanguage()
+
   return <SubjectDashboardPage
     subject="geodesy"
-    title="Геодезия"
-    description="180 проверенных заданий в шести категориях. Подготовься к экзамену или выбери отдельную тему."
+    title={t.subjects.geodesy}
+    description={t.dashboards.geodesyDescription}
     historyPath="/geodesy/history"
     questions={geodesyQuestions}
-    topics={GEODESY_TOPICS}
+    topics={getTopicsForSubject('geodesy', language)}
   />
 }
