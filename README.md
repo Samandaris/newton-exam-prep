@@ -1,3 +1,11 @@
+# NEWTON
+
+## Аналитика
+
+Vercel Web Analytics собирает посещения страниц в production. Пути попыток объединяются в `/quiz` и `/results`, а идентификаторы попыток и параметры URL удаляются. В разделе Analytics можно посмотреть уникальных посетителей этих страниц. Повторное открытие результата увеличивает число просмотров.
+
+Событие `Test completed` поддерживается для тарифов Vercel с Custom Events. После перехода на такой тариф установите `VITE_VERCEL_CUSTOM_EVENTS_ENABLED=true` перед сборкой. Событие содержит только предмет и режим теста и отправляется после сохранения результата.
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.

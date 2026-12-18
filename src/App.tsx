@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell'
 import { AttemptRecovery } from './components/AttemptRecovery'
 import { HomePage } from './pages/HomePage'
 import { ThemeProvider } from './state/ThemeProvider'
+import { WebAnalytics } from './components/WebAnalytics'
 
 const MathDashboardPage = lazy(() => import('./pages/MathDashboardPage').then((module) => ({ default: module.MathDashboardPage })))
 const ChemistryDashboardPage = lazy(() => import('./pages/ChemistryDashboardPage').then((module) => ({ default: module.ChemistryDashboardPage })))
@@ -24,6 +25,7 @@ function PageLoading() {
 export default function App() {
   return (
     <BrowserRouter>
+      <WebAnalytics />
       <ThemeProvider>
         <AttemptRecovery />
         <Routes>

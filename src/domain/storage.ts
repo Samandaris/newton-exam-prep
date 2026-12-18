@@ -1,4 +1,5 @@
 import type { Attempt, PersistedState, Subject, Theme } from './types'
+import { trackAttemptCompleted } from '../analytics'
 
 export const STORAGE_KEY = 'exam-prep:state:v1'
 export const CHEMISTRY_STORAGE_KEY = 'exam-prep:chemistry:state:v1'
@@ -139,5 +140,7 @@ export function completeAttempt(storage: Storage, attempt: Attempt, subject: Sub
   const history = [completed, ...state.history]
   const activeAttempt = null
   const next = { ...state, activeAttempt, history }
-  return saveState(storage, next, subject) ? next : state
+  if (!saveState(storage, next, subject)) return state
+  trackAttemptCompleted(completed)
+  return next
 }
